@@ -28,6 +28,8 @@ public class RoomManager {
 		String type;
 		Vector<String> members = new Vector<String>();
 		Vector<String[]> history = new Vector<String[]>(); // {송신자ID, 시간, 내용}
+		String notice = "";
+		String noticeWriter = "";
 		
 		Room(String id, String name, String type) {
 			this.id = id;
@@ -60,10 +62,11 @@ public class RoomManager {
 				room.members.add(handler.getUserID());
 			}
 			handler.send(makeRoomList(handler.getUserID()));
+			sendNotices(handler);
 			sendHistory(handler);
 		}
 	}
-	
+
 	/*
 	 * CHAT|방ID|내용 -> 방 멤버 전체에게 CHAT|방ID|송신자ID|시간|내용
 	 * 오프라인인인 멤버는 건너뛰고 다음에 접속시 기록으로 받음
@@ -98,6 +101,53 @@ public class RoomManager {
 			}
 		}
 		return true;
+	}
+	
+	/*
+	 * NOTICE_SET|방ID|내용 -> 작성자 포함 같은 방 멤버에게 NOTICE|방ID|게시자ID|내용 
+	 * 내용이 비었거나 공백일 경우 삭제
+	 */
+	public boolean setNotice(ClientHandler handler, String roomID, String text) {
+		boolean isDelete = text.trim().isEmpty();
+		
+		synchronized (server) {
+			Room room = findRoom(roomID);
+			
+			if (room == null || !room.members.contains(handler.getUserID())) {
+				return false;
+			}
+			
+			if (isDelete) {
+				room.notice = "";
+				room.noticeWriter = "";
+			}
+			else {
+				room.notice = text;
+				room.noticeWriter = handler.getUserID();
+			}
+			
+			Message msg = new Message(Protocol.NOTICE, room.id, handler.getUserID(), room.notice);
+			
+			for (String id : room.members) {
+				ClientHandler c = server.findUser(id);
+				
+				if (c != null) {
+					c.send(msg);
+				}
+			}
+		}
+		logger.info("방 공지 " + (isDelete ? "삭제" : "등록") + ": " + roomID + ", " + handler.getUserID());
+		return true;
+	}
+	
+	/* 속한 방에 현재 공지를 보냄 없는방은 건너뜀 */
+	private void sendNotices(ClientHandler handler) {
+		for (Room r : rooms) {
+			if (r.members.contains(handler.getUserID()) && !r.notice.isEmpty()) {
+				handler.send(new Message(Protocol.NOTICE, r.id, r.noticeWriter, r.notice));
+			}
+		}
+		
 	}
 	
 	/* 멤버인 방의 지난 대화를 CHAT 형식 그대로 오래된 것부터 보냄 */
@@ -143,5 +193,6 @@ public class RoomManager {
 	private String deptRoomID(String dept) {
 		return "DEPT_" + dept;
 	}
+
 }
 
