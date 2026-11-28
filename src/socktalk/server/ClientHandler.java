@@ -131,17 +131,27 @@ public class ClientHandler extends Thread {
 		else if (msg.getType().equals(Protocol.LOBBY_NOTICE_SET)) {
 			handleLobbyNoticeSet(msg);
 		}
+		else if (msg.getType().equals(Protocol.NOTICE_SET)) {
+			handleNoticeSet(msg);
+		}
 		
 		else {
 			// TODO : 방만들기와 나가기 메세지는 다음 이슈에서 추가
 			logger.info("수신 "+ userID + ": " + msg);			
 		}
 	}
-	
+
 	/* STATUS|상태 -> 모두에게 STATUS_CHANGED|아이디|상태 */
 	private void handleStatus(Message msg) {
 		if (msg.size() != 1 || !server.getStatusManager().change(this, msg.get(0))) {
 			logger.warning("잘못된 활동상태 요청을 무시했습니다: " + userID);
+		}
+	}
+	
+	/* NOTICE_SET|방ID|내용 -> 같은 방 멤버에게 NOTICE|방ID|게시자ID|내용 (빈 문자열은 삭제) */
+	private void handleNoticeSet(Message msg) {
+		if (msg.size() != 2 || !server.getRoomManager().setNotice(this, msg.get(0), msg.get(1))) {
+			logger.warning("잘못된 방 공지 요청을 무시했습니다: " + userID);
 		}
 	}
 	

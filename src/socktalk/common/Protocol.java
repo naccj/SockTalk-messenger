@@ -12,6 +12,8 @@ public class Protocol {
     public static final String STATUS = "STATUS";	// STATUS|상태
 
     public static final String LOBBY_NOTICE_SET = "LOBBY_NOTICE_SET";	// LOBBY_NOTICE_SET|내용 (빈 문자열 = 삭제)
+    
+    public static final String NOTICE_SET = "NOTICE_SET";	// NOTICE_SET|방ID|내용(빈 문자열 = 삭제)
     		
     // 서버 -> 클라이언트
     public static final String LOGIN_OK = "LOGIN_OK";    // LOGIN_OK|아이디|이름|부서
@@ -26,5 +28,7 @@ public class Protocol {
     public static final String ROOM_LIST = "ROOM_LIST"; // ROOM_LIST|n|(방ID|이름|종류)×n
     
     public static final String LOBBY_NOTICE = "LOBBY_NOTICE";	// LOBBY_NOTICE|게시자ID|내용
+    
+    public static final String NOTICE = "NOTICE"; // NOTICE|방ID|게시자ID|내용
     // ===== 추가시 =====
 }
