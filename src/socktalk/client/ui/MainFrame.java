@@ -17,6 +17,8 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.net.URL;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -42,6 +44,7 @@ import javax.swing.SwingUtilities;
 import socktalk.client.Theme;
 import socktalk.client.net.ConnectionManager;
 import socktalk.client.net.MessageListener;
+import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
 
@@ -64,6 +67,7 @@ public class MainFrame extends JFrame{
 	private CardLayout cardLayout;
 	private JPanel contentPanel;
 	private JPanel profilePanel;
+	private NoticePanel noticePanel;
 	private JLabel titleLabel;
 	
 	private JButton userTabBtn;
@@ -135,11 +139,26 @@ public class MainFrame extends JFrame{
 		JPanel topSection = new JPanel(new BorderLayout());
 		topSection.setBackground(Theme.BG);
 		
+		JPanel headerBar = new JPanel(new BorderLayout());
+		headerBar.setBackground(Theme.BG);
+		headerBar.setBorder(BorderFactory.createEmptyBorder(18, 18, 12, 18));
+		
 		titleLabel = new JLabel("직원");
 		titleLabel.setFont(new Font(Theme.FONT, Font.BOLD, 18));
 		titleLabel.setForeground(Theme.TEXT);
-		titleLabel.setBorder(BorderFactory.createEmptyBorder(18, 18, 12, 18));
-		topSection.add(titleLabel, BorderLayout.NORTH);
+		
+		JButton noticeBtn = new JButton("공지 등록");
+		noticeBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		noticeBtn.setBackground(Theme.SUB);
+		noticeBtn.setForeground(Theme.TEXT);
+		noticeBtn.setFocusPainted(false);
+		noticeBtn.setBorderPainted(false);
+		noticeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		noticeBtn.addActionListener(e -> handleSetLobbyNotice());
+		
+		headerBar.add(titleLabel, BorderLayout.WEST);
+		headerBar.add(noticeBtn, BorderLayout.EAST);
+		topSection.add(headerBar, BorderLayout.NORTH);
 		
 		profilePanel = new JPanel(new BorderLayout(12, 0));
 		profilePanel.setBackground(Theme.SUB);
@@ -169,7 +188,11 @@ public class MainFrame extends JFrame{
 		profilePanel.add(myInfoBox, BorderLayout.CENTER);
 		profilePanel.add(statusMenu, BorderLayout.EAST);
 		
-		topSection.add(profilePanel, BorderLayout.CENTER);
+		topSection.add(profilePanel, BorderLayout.SOUTH);
+		
+		noticePanel = new NoticePanel();
+		topSection.add(noticePanel, BorderLayout.CENTER);
+		
 		mainContainer.add(topSection, BorderLayout.NORTH);
 		
 		cardLayout = new CardLayout();
@@ -334,6 +357,7 @@ public class MainFrame extends JFrame{
 						case Protocol.STATUS_CHANGED -> handleStatusChanged(msg);
 						case Protocol.ROOM_LIST -> handleRoomList(msg);
 						case Protocol.CHAT -> handleChat(msg);
+						case Protocol.LOBBY_NOTICE -> handleLobbyNotice(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
@@ -543,6 +567,58 @@ public class MainFrame extends JFrame{
 		ChatFrame frame = openChatFrames.get(roomId);
 		if(frame != null) {
 			frame.appendMessage(senderId, senderName, time, content);
+		}
+	}
+	
+	// 로비 공지 수신
+	// LOBBY_NOTICE|게시자ID|내용
+	private void handleLobbyNotice(Message msg) {
+		if (msg.size() < 2) {
+			LOGGER.warning("LOBBY_NOTICE 필드 부족: " + msg.size());
+			return;
+		}
+		String content = msg.get(1);
+		String dateText = (msg.size() >= 3 && !msg.get(2).isEmpty())
+				? msg.get(2) : LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
+		noticePanel.setNotice(content, dateText);
+	}
+	
+	// 로비 공지 등록, 수정, 삭제
+	// LOBBY_NOTICE_SET|내용(빈칸 = 삭제)
+	private void handleSetLobbyNotice() {
+		String input = (String) JOptionPane.showInputDialog(
+				this,
+				"로비 공지 내용을 입력하세요.",
+				"로비 공지",
+				JOptionPane.PLAIN_MESSAGE,
+				null,
+				null,
+				noticePanel.getCurrentContent()
+		);
+		
+		if (input == null) {
+			return;
+		}
+		
+		String trimmed = input.trim();
+		if (trimmed.isEmpty()) {
+			// 기존 공지가 없을 때 빈 칸으로 확인을 누른 경우 아무것도 보내지 않음
+			if (noticePanel.getCurrentContent().isEmpty()) {
+				return;
+			}
+			int confirm = JOptionPane.showConfirmDialog(
+					this,
+					"현재 공지를 삭제하시겠습니까?",
+					"공지 삭제",
+					JOptionPane.YES_OPTION
+			);
+			if (confirm != JOptionPane.YES_OPTION) {
+				return;
+			}
+		}
+		
+		if (cm != null && cm.isConnected()) {
+			cm.send(new Message(Protocol.LOBBY_NOTICE_SET, trimmed));
 		}
 	}
 	
