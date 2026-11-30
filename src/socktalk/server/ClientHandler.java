@@ -6,6 +6,8 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -134,9 +136,12 @@ public class ClientHandler extends Thread {
 		else if (msg.getType().equals(Protocol.NOTICE_SET)) {
 			handleNoticeSet(msg);
 		}
+		else if (msg.getType().equals(Protocol.ROOM_CREATE)) {
+			handleRoomCreate(msg);
+		}
 		
 		else {
-			// TODO : 방만들기와 나가기 메세지는 다음 이슈에서 추가
+			// TODO : 나가기 메세지는 다음 이슈에서 추가
 			logger.info("수신 "+ userID + ": " + msg);			
 		}
 	}
@@ -169,6 +174,36 @@ public class ClientHandler extends Thread {
 			return;
 		}
 		server.getNoticeManager().setLobbyNotice(this, msg.get(0));
+	}
+
+		/* ROOM_CREATE|종류|방이름|m|아이디*m -> ROOM_CREATED|방ID|이름|종류, 거부시 요청자에게 ROOM_FAIL|사유 */
+	private void handleRoomCreate(Message msg) {
+		int count;
+		
+		if (msg.size() < 3) {
+			logger.warning("잘못된 방 만들기 요청을 무시했습니다: " + userID);
+			return;
+		}
+		
+		try {
+			count = Integer.parseInt(msg.get(2));
+		} catch (NumberFormatException e) {
+			logger.warning("잘못된 방 만들기 요청을 무시했습니다: " + userID);
+			return;
+		}
+		
+		if (count < 0 || msg.size() != 3 + count) {
+			logger.warning("잘못된 방 만들기 요청을 무시했습니다: " + userID);
+			return;
+		}
+		
+		List<String> ids = new ArrayList<String>();
+		
+		for(int i = 0; i < count; i++) {
+			ids.add(msg.get(3+i));
+		}
+		server.getRoomManager().createRoom(this, msg.get(0), msg.get(1), ids);
+		
 	}
 	
 	/* LOGIN|아이디|비밀번호 -> LOGIN_OK|아이디|이름|부서 또는 LOGIN_FAIL|사유	 */
