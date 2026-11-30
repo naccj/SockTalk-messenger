@@ -76,9 +76,16 @@ public class NoticePanel extends JPanel{
 		expandedPanel.add(rightBox, BorderLayout.EAST);
 		
 		// 접힌 공지
-		collapsedPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 6));
+		collapsedPanel = new JPanel(new BorderLayout());
 		collapsedPanel.setBackground(Theme.SURFACE);
-		collapsedPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER));
+		collapsedPanel.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER),
+				BorderFactory.createEmptyBorder(6, 14, 6, 14)
+		));
+		
+		JLabel noticeLbl = new JLabel("공지");
+		noticeLbl.setFont(new Font(Theme.FONT, Font.BOLD, 12));
+		noticeLbl.setForeground(Theme.TEXT);
 		
 		JButton expandBtn = new JButton(loadScaledIcon("/icons/down_triangle.png", 14, 14));
 		expandBtn.setBackground(Theme.SUB);
@@ -86,12 +93,14 @@ public class NoticePanel extends JPanel{
 		expandBtn.setBorderPainted(false);
 		expandBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		expandBtn.addActionListener(e -> setCollapsed(false));
+		
 		collapsedPanel.add(expandBtn);
+		collapsedPanel.add(noticeLbl, BorderLayout.WEST);
+		collapsedPanel.add(expandBtn, BorderLayout.EAST);
 		collapsedPanel.setVisible(false);
 		
 		add(expandedPanel);
 		add(collapsedPanel);
-		
 		// 초기 상태(공지 x)
 		setVisible(false);
 	}

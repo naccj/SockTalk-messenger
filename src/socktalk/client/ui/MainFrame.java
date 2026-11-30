@@ -53,6 +53,7 @@ public class MainFrame extends JFrame{
 	private String myId;
 	private String myName;
 	private String myDepartment;
+	private String pendingDmTargetName = null;
 	
 	// <유저 아이디, 유저 정보>
 	private Map<String, UserItem> userMap = new LinkedHashMap<>();
@@ -203,6 +204,20 @@ public class MainFrame extends JFrame{
 		userList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		userList.setCellRenderer(new UserListRenderer());
 		preventEmptySelection(userList);
+		userList.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				if (e.getClickCount() == 2) {
+					int index = userList.locationToIndex(e.getPoint());
+					if (index != -1 && userList.getCellBounds(index, index).contains(e.getPoint())) {
+						UserItem selected = userListModel.getElementAt(index);
+						if(!selected.isHeader) {
+							requestDirectMessage(selected);
+						}
+					}
+				}
+			}
+		});
 		
 		JScrollPane userScroll = new JScrollPane(userList);
 		userScroll.setBorder(null);
@@ -357,6 +372,8 @@ public class MainFrame extends JFrame{
 						case Protocol.ROOM_LIST -> handleRoomList(msg);
 						case Protocol.CHAT -> handleChat(msg);
 						case Protocol.LOBBY_NOTICE -> handleLobbyNotice(msg);
+						case Protocol.ROOM_CREATED -> handleRoomCreated(msg);
+						case Protocol.ROOM_FAILT -> handleRoomFail(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
@@ -531,6 +548,56 @@ public class MainFrame extends JFrame{
 		}catch (NumberFormatException e) {
 			LOGGER.warning("ROOM_LIST 파싱 오류: " + e.getMessage());
 		}
+	}
+	
+	// 1:1 채팅방 요청
+	// ROOM_CREATED|DM|1|상대아이디
+	private void requestDirectMessage(UserItem target) {
+		if (cm == null || !cm.isConnected()) {
+			return;
+		}
+		pendingDmTargetName = target.name;
+		cm.send(new Message(Protocol.ROOM_CREATE, "DM", "", "1", target.id));
+	}
+	
+	// 방 생성 완료 수신
+	// ROOM_CREATED|방ID|이름|종류
+	private void handleRoomCreated(Message msg) {
+		if (msg.size() < 3) {
+			LOGGER.warning("ROOM_CREATED 필드 부족: " + msg.size());
+			return;
+		}
+		String roomId = msg.get(0);
+		String roomName = msg.get(1);
+		String roomType = msg.get(2);
+		
+		// 1:1 방 이름이 비어있으면 요청한 상대 이름으로 표시
+		if (roomName.isEmpty() && "DM".equals(roomType) && pendingDmTargetName != null) {
+			roomName = pendingDmTargetName;
+		}
+		
+		// 이미 목록에 있는 방(기존 1:1 재입장 등)이면 마지막 메시지 유지
+		RoomItem room = roomMap.get(roomId);
+		if (room == null) {
+			room = new RoomItem(roomId, roomType, roomName, "", "");
+			roomMap.put(roomId, room);
+			refreshRoomList();
+		}
+		
+		// 내가 더블클릭해서 요청한 1:1 방이면 바로 대화 창 열기
+		if (pendingDmTargetName != null && "DM".equals(roomType)) {
+			pendingDmTargetName = null;
+			openChatRoom(room);
+		}
+	}
+	
+	// 방 생성 실패 수신
+	// ROOM_FAIL|사유
+	private void handleRoomFail(Message msg) {
+		pendingDmTargetName = null;
+		String reason = (msg.size() > 0 && !msg.get(0).isEmpty())
+				? msg.get(0) : "채팅방을 생성할 수 없습니다.";
+		JOptionPane.showMessageDialog(this, reason, "채팅방 생성 실패", JOptionPane.WARNING_MESSAGE);
 	}
 	
 	// 채팅 수신
