@@ -19,6 +19,8 @@ public class RoomManager {
 	private static final Logger logger = Logger.getLogger(RoomManager.class.getName());
 
 	public static final String TYPE_DEPT = "DEPT";
+	public static final String TYPE_GROUP = "GROUP";
+	public static final String TYPE_DM = "DM";
 	
 	private static final int MAX_HISTORY = 50; // 방마다 남겨두는 최근 대화 수, 재접속시 보내줌
 	
@@ -40,6 +42,7 @@ public class RoomManager {
 	
 	private ServerMain server;
 	private Vector<Room> rooms = new Vector<Room>();
+	private int nextRoomNo = 1; // 방ID에 붙이는 번호(e.g. GROUP_1, DM_2...)
 	
 	public RoomManager(ServerMain server) {
 		this.server = server;
@@ -65,6 +68,101 @@ public class RoomManager {
 			sendNotices(handler);
 			sendHistory(handler);
 		}
+	}
+	
+	/*
+	 * ROOM_CREATE -> 요청자와 초대된 계정을 멤버로 하는 방을 만듦. 
+	 * 만들어지면 접속 중인 멤버 쩐체에게 ROOM_CREATED를 보냄
+	 * DM은 방이름을 비워두고 이미 두 사람의 방이 있으면 새로 만들지 않음
+	 * 방 만들기가 거부되면 요청자에게 ROOM_FAIL을 보내고 만들지 않음
+	 */
+	public void createRoom(ClientHandler handler, String type, String name, List<String> ids) {
+//		logger.info("type=[" + type + "] name=[" + name + "] ids=" + ids);
+		String me = handler.getUserID();
+		boolean isDm = type.equals(TYPE_DM);
+		
+		if (!isDm && !type.equals(TYPE_GROUP)) {
+			fail(handler, "방 종류가 올바르지 않습니다.");
+			return;
+		}
+		if (!isDm && name.trim().isEmpty()) {
+			fail(handler, "그룹 방 이름을 입력해 주세요.");
+			return;
+		}
+		if (isDm && (ids.size() != 1 || ids.get(0).equals(me))) {
+			fail(handler, "대화 상대가 올바르지 않습니다");
+			return;
+		}
+		
+		List<String> invited = new ArrayList<String>();
+		
+		for (String id : ids) {
+			if (!id.equals(me) && !invited.contains(id)) {
+				invited.add(id);
+			}
+		}
+		if (!isDm && invited.size() < 2) {
+			fail(handler, "그룹 방은 3명 이상으로 생성해야 합니다.");
+			return;
+		}
+		for (String id : invited) {
+			if (!accountExists(id)) {
+				fail(handler, "존재하지 않는 사용자입니다.");
+				return;
+			}
+		}
+		
+		synchronized (server) {
+			if (isDm) {
+				Room old = findDm(me, invited.get(0));
+				
+				if (old != null) {
+					handler.send(new Message(Protocol.ROOM_CREATED, old.id, old.name, old.type));
+					return;
+				}
+			}
+			
+			Room room = new Room(type + "_" + nextRoomNo++, isDm ? "" : name.trim(), type);
+			
+			room.members.add(me);
+			room.members.addAll(invited);
+			rooms.add(room);
+			
+			Message msg = new Message(Protocol.ROOM_CREATED, room.id, room.name, room.type);
+			
+			for (String id : room.members) {
+				ClientHandler c = server.findUser(id);
+				
+				if (c != null) {
+					c.send(msg);
+				}
+			}
+			logger.info("방을 만들었습니다: " + room.id + ", 멤버 " + room.members.size() + "명, 요청자 " + me);
+		}
+	}
+	
+	private void fail(ClientHandler handler, String reason) {
+		logger.warning("방 만들기가 거부되었습니다: " + handler.getUserID() + ", " + reason);
+		handler.send(new Message(Protocol.ROOM_FAIL, reason));
+	}
+	
+	private boolean accountExists(String id) {
+		for (AccountStore.Account a : server.getAccounts().getAll()) {
+			if(a.id.equals(id)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	/* 두 사람이 멤버인 DM방을 찾음 없으면 null */
+	private Room findDm(String a, String b) {
+		for (Room r : rooms) {
+			if (r.type.equals(TYPE_DM) && r.members.contains(a) && r.members.contains(b)) {
+				return r;
+			}
+		}
+		return null;
 	}
 
 	/*
