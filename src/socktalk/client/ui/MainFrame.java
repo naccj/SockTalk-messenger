@@ -105,7 +105,7 @@ public class MainFrame extends JFrame{
 		JPanel sideBar = new JPanel(new BorderLayout());
 		sideBar.setPreferredSize(new Dimension(64, 0));
 		sideBar.setBackground(Theme.BG);
-		sideBar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.SUB));
+		sideBar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.DIVIDER));
 		
 		JPanel topMenuPanel = new JPanel(new GridLayout(2, 1, 0, 12));
 		topMenuPanel.setOpaque(false); // 패널 배경 투명하게
@@ -131,16 +131,18 @@ public class MainFrame extends JFrame{
 		bottomMenuPanel.add(logoutBtn);
 		sideBar.add(bottomMenuPanel, BorderLayout.SOUTH);
 		
+		noticePanel = new NoticePanel();
+		add(noticePanel, BorderLayout.NORTH);
 		add(sideBar, BorderLayout.WEST);
 		
 		JPanel mainContainer = new JPanel(new BorderLayout());
-		mainContainer.setBackground(Theme.BG);
+		mainContainer.setBackground(Theme.SURFACE);
 		
 		JPanel topSection = new JPanel(new BorderLayout());
-		topSection.setBackground(Theme.BG);
+		topSection.setBackground(Theme.SURFACE);
 		
 		JPanel headerBar = new JPanel(new BorderLayout());
-		headerBar.setBackground(Theme.BG);
+		headerBar.setBackground(Theme.SURFACE);
 		headerBar.setBorder(BorderFactory.createEmptyBorder(18, 18, 12, 18));
 		
 		titleLabel = new JLabel("직원");
@@ -161,10 +163,10 @@ public class MainFrame extends JFrame{
 		topSection.add(headerBar, BorderLayout.NORTH);
 		
 		profilePanel = new JPanel(new BorderLayout(12, 0));
-		profilePanel.setBackground(Theme.SUB);
+		profilePanel.setBackground(Theme.SURFACE);
 		profilePanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.SUB),
-                BorderFactory.createEmptyBorder(12, 18, 12, 18)
+                BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.DIVIDER),
+                BorderFactory.createEmptyBorder(10, 18, 12, 18)
         ));
 		
 		AvatarPanel myAvatar = new AvatarPanel(myName.substring(0, 1), Theme.PRIMARY);
@@ -188,22 +190,18 @@ public class MainFrame extends JFrame{
 		profilePanel.add(myInfoBox, BorderLayout.CENTER);
 		profilePanel.add(statusMenu, BorderLayout.EAST);
 		
-		topSection.add(profilePanel, BorderLayout.SOUTH);
-		
-		noticePanel = new NoticePanel();
-		topSection.add(noticePanel, BorderLayout.CENTER);
-		
+		topSection.add(profilePanel, BorderLayout.SOUTH);		
 		mainContainer.add(topSection, BorderLayout.NORTH);
 		
 		cardLayout = new CardLayout();
 		contentPanel = new JPanel(cardLayout);
-		contentPanel.setBackground(Theme.BG);
+		contentPanel.setBackground(Theme.SURFACE);
 		
 		userListModel = new DefaultListModel<>();
 		JList<UserItem> userList = new JList<>(userListModel);
+		userList.setBackground(Theme.SURFACE);
 		userList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		userList.setCellRenderer(new UserListRenderer());
-		userList.setFixedCellHeight(56);
 		preventEmptySelection(userList);
 		
 		JScrollPane userScroll = new JScrollPane(userList);
@@ -221,6 +219,7 @@ public class MainFrame extends JFrame{
 		chatRoomList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		chatRoomList.setCellRenderer(new RoomListRenderer());
 		chatRoomList.setFixedCellHeight(64);
+		chatRoomList.setBackground(Theme.SURFACE);
 		preventEmptySelection(chatRoomList);
 		chatRoomList.addMouseListener(new MouseAdapter() {
 			@Override
@@ -273,7 +272,7 @@ public class MainFrame extends JFrame{
 	
 	// 사이드바 아이콘 버튼 생성
 	private JButton createSideBarButton(String type, boolean active) {
-		String iconPath = "USER".equals(type) ? "/images/user.png" : "/images/chat.png";
+		String iconPath = "USER".equals(type) ? "/icons/user.png" : "/icons/chat.png";
 		JButton btn = new JButton(loadScaledIcon(iconPath, 24, 24));
 				
 		btn.setToolTipText("USER".equals(type) ? "직원" : "채팅");
@@ -287,7 +286,7 @@ public class MainFrame extends JFrame{
 	}
 	
 	private JButton createLogoutButton() {
-		JButton btn = new JButton(loadScaledIcon("/images/logout.png", 22, 22));
+		JButton btn = new JButton(loadScaledIcon("/icons/logout.png", 22, 22));
 		btn.setToolTipText("로그아웃");
 		btn.setBackground(Theme.SUB);
 		btn.setFocusPainted(false); // 버튼 눌렀을 때 주변에 생기는 점선 테두리 제거
@@ -711,12 +710,14 @@ public class MainFrame extends JFrame{
 			
 			if(item.isHeader) {
 				JPanel header = new JPanel(new BorderLayout());
-				header.setBackground(Theme.BG);
-				header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SUB));
+				header.setBackground(Theme.SURFACE);
+				if (index > 0) {
+					header.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.DIVIDER));
+				}
 				JLabel lbl = new JLabel(item.dept);
-				lbl.setFont(new Font(Theme.FONT, Font.BOLD, 11));
-				lbl.setForeground(Theme.TEXT);
-				lbl.setBorder(BorderFactory.createEmptyBorder(6, 18, 6, 18));
+				lbl.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+				lbl.setForeground(Theme.TEXT_MUTED);
+				lbl.setBorder(BorderFactory.createEmptyBorder(8, 18, 4, 18));
 				header.add(lbl, BorderLayout.WEST);
 				return header;
 			}

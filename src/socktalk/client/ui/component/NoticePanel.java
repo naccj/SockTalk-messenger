@@ -30,17 +30,15 @@ public class NoticePanel extends JPanel{
 	
 	public NoticePanel() {
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-		setBackground(Theme.BG);
+		setBackground(Theme.SURFACE);
 		
 		// 공지 펼침
 		expandedPanel = new JPanel(new BorderLayout(10, 0));
-		expandedPanel.setBackground(Color.WHITE);
+		expandedPanel.setBackground(Theme.SURFACE);
 		expandedPanel.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.ACCENT),
+				BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER),
 				BorderFactory.createEmptyBorder(10, 14, 10, 14)
 		));
-		
-		JLabel iconLabel = createNoticeBadge();
 		
 		JPanel textPanel = new JPanel(new BorderLayout(0, 4));
 		textPanel.setOpaque(false);
@@ -56,12 +54,12 @@ public class NoticePanel extends JPanel{
 		
 		dateLabel = new JLabel();
 		dateLabel.setFont(new Font(Theme.FONT, Font.PLAIN, 10));
-		dateLabel.setForeground(Theme.TEXT);
+		dateLabel.setForeground(Theme.TEXT_MUTED);
 		
 		textPanel.add(contentArea, BorderLayout.CENTER);
 		textPanel.add(dateLabel, BorderLayout.SOUTH);
 		
-		JButton collapseBtn = new JButton("접기");
+		JButton collapseBtn = new JButton(loadScaledIcon("/icons/up_triangle.png", 14, 14));
 		collapseBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
 		collapseBtn.setBackground(Theme.SUB);
 		collapseBtn.setForeground(Theme.TEXT);
@@ -74,16 +72,19 @@ public class NoticePanel extends JPanel{
 		rightBox.setOpaque(false);
 		rightBox.add(collapseBtn, BorderLayout.NORTH);
 		
-		expandedPanel.add(iconLabel, BorderLayout.WEST);
 		expandedPanel.add(textPanel, BorderLayout.CENTER);
 		expandedPanel.add(rightBox, BorderLayout.EAST);
 		
 		// 접힌 공지
 		collapsedPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 6));
-		collapsedPanel.setBackground(Theme.BG);
-		collapsedPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SUB));
+		collapsedPanel.setBackground(Theme.SURFACE);
+		collapsedPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER));
 		
-		JButton expandBtn = createExpandButton();
+		JButton expandBtn = new JButton(loadScaledIcon("/icons/down_triangle.png", 14, 14));
+		expandBtn.setBackground(Theme.SUB);
+		expandBtn.setFocusPainted(false);
+		expandBtn.setBorderPainted(false);
+		expandBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		expandBtn.addActionListener(e -> setCollapsed(false));
 		collapsedPanel.add(expandBtn);
 		collapsedPanel.setVisible(false);
@@ -96,7 +97,7 @@ public class NoticePanel extends JPanel{
 	}
 	
 	public void setNotice(String content, String dateText) {
-		if (content == null | content.trim().isEmpty()) {
+		if (content == null || content.trim().isEmpty()) {
 			this.currentContent = "";
 			setVisible(false);
 			revalidate();
@@ -122,38 +123,6 @@ public class NoticePanel extends JPanel{
 		collapsedPanel.setVisible(collapsed);
 		revalidate();
 		repaint();
-	}
-	
-	private JLabel createNoticeBadge() {
-		ImageIcon icon = loadScaledIcon("/images/notice.png", 18, 18);
-		if (icon != null) {
-			JLabel lbl = new JLabel(icon);
-			lbl.setVerticalAlignment(JLabel.TOP);
-			return lbl;
-		}
-		
-		JLabel badge = new JLabel("공지");
-		badge.setOpaque(true);
-		badge.setBackground(Theme.ACCENT);
-		badge.setForeground(Theme.TEXT_ON_COLOR);
-		badge.setFont(new Font(Theme.FONT, Font.BOLD, 11));
-		badge.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
-		badge.setVerticalAlignment(JLabel.TOP);
-		return badge;
-		
-		
-	}	private JButton createExpandButton() {
-		ImageIcon icon = loadScaledIcon("/images/notice.png", 18, 18);
-		JButton btn = (icon != null) ? new JButton(icon) : new JButton("공지");
-		btn.setToolTipText("공지 펼치기");
-		btn.setFont(new Font(Theme.FONT, Font.BOLD, 11));
-		btn.setBackground(Theme.ACCENT);
-		btn.setForeground(Theme.TEXT_ON_COLOR);
-		btn.setFocusPainted(false);
-		btn.setBorderPainted(false);
-		btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-		btn.setPreferredSize(new Dimension(icon != null ? 32 : 52 , 26));
-		return btn;
 	}
 	
 	private ImageIcon loadScaledIcon(String path, int width, int height) {
