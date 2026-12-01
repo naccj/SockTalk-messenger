@@ -16,6 +16,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
@@ -25,6 +26,7 @@ import javax.swing.SwingUtilities;
 import socktalk.client.Theme;
 import socktalk.client.net.ConnectionManager;
 import socktalk.client.ui.component.BubblePanel;
+import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
 
@@ -35,6 +37,7 @@ public class ChatFrame extends JFrame{
 	private String roomType;
 	private String myId;
 	
+	private NoticePanel noticePanel;
 	private JPanel messageListPanel;
 	private JScrollPane scrollPane;
 	private JTextField inputField;
@@ -70,6 +73,9 @@ public class ChatFrame extends JFrame{
 	}
 	
 	private void initComponent() {
+		JPanel topPanel = new JPanel(new BorderLayout());
+		topPanel.setBackground(Theme.SURFACE);
+		
 		JPanel headerPanel = new JPanel(new BorderLayout());
 		headerPanel.setBackground(Theme.SURFACE);
 		headerPanel.setBorder(BorderFactory.createCompoundBorder(
@@ -86,9 +92,27 @@ public class ChatFrame extends JFrame{
 		typeLabel.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
 		typeLabel.setForeground(Theme.TEXT_MUTED);
 		
+		JButton noticeBtn = new JButton("공지");
+		noticeBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		noticeBtn.setBackground(Theme.SUB);
+		noticeBtn.setForeground(Theme.TEXT);
+		noticeBtn.setFocusPainted(false);
+		noticeBtn.setBorderPainted(false);
+		noticeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		noticeBtn.addActionListener(e -> handleSetRoomNotice());
+		
+		JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		headerRight.setOpaque(false);
+		headerRight.add(typeLabel);
+		headerRight.add(noticeBtn);
+		
 		headerPanel.add(titleLabel, BorderLayout.WEST);
-		headerPanel.add(typeLabel, BorderLayout.EAST);
-		add(headerPanel, BorderLayout.NORTH);
+		headerPanel.add(headerRight, BorderLayout.EAST);
+		
+		noticePanel = new NoticePanel();
+		topPanel.add(headerPanel, BorderLayout.NORTH);
+		topPanel.add(noticePanel, BorderLayout.SOUTH);
+		add(topPanel, BorderLayout.NORTH);
 		
 		// 메시지 부분
 		messageListPanel = new JPanel();
@@ -148,6 +172,47 @@ public class ChatFrame extends JFrame{
 		bottomPanel.add(inputRow, BorderLayout.CENTER);
 		bottomPanel.add(toolBar, BorderLayout.SOUTH);
 		add(bottomPanel, BorderLayout.SOUTH);
+	}
+	
+	public void setRoomNotice(String content, String dateText) {
+		noticePanel.setNotice(content, dateText);
+	}
+	
+	private void handleSetRoomNotice() {
+		String input = (String)JOptionPane.showInputDialog(
+				this,
+				"방 공지 내용을 입력하세요.",
+				"방 공지",
+				JOptionPane.PLAIN_MESSAGE,
+				null,
+				null,
+				noticePanel.getCurrentContent()
+		);
+		
+		if (input == null) {
+			return;
+		}
+		
+		String trimmed = input.trim();
+		if (trimmed.isEmpty()) {
+			if (noticePanel.getCurrentContent().isEmpty()) {
+				return;
+			}
+			int confirm = JOptionPane.showConfirmDialog(
+					this,
+					"현재 방 공지를 삭제하시겠습니까?",
+					"공지 삭제",
+					JOptionPane.YES_NO_OPTION
+			);
+			
+			if (confirm != JOptionPane.YES_OPTION) {
+				return;
+			}
+		}
+		
+		if (cm != null && cm.isConnected()) {
+			cm.send(new Message(Protocol.NOTICE_SET, roomId, trimmed));
+		}
 	}
 	
 	private JButton createToolIconButton(String iconPath, String label) {

@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -54,6 +55,7 @@ public class MainFrame extends JFrame{
 	private String myName;
 	private String myDepartment;
 	private String pendingDmTargetName = null;
+	private boolean pendingGroupCreate = false;
 	
 	// <유저 아이디, 유저 정보>
 	private Map<String, UserItem> userMap = new LinkedHashMap<>();
@@ -63,6 +65,8 @@ public class MainFrame extends JFrame{
 	private Map<String, ChatFrame> openChatFrames = new LinkedHashMap<>();
 	// <방 ID, 채팅방 열기 전 도착한 메시지를 포함한 누적 내역>
 	private Map<String, List<ChatRecord>> chatHistoryMap = new LinkedHashMap<>();
+	// <방 ID, {공지 내용, 날짜}>
+	private Map<String, String[]> roomNoticeMap = new LinkedHashMap<>();
 	
 	private StatusMenu statusMenu;
 	private CardLayout cardLayout;
@@ -159,8 +163,22 @@ public class MainFrame extends JFrame{
 		noticeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		noticeBtn.addActionListener(e -> handleSetLobbyNotice());
 		
+		JButton createRoomBtn = new JButton("방 만들기");
+		createRoomBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		createRoomBtn.setBackground(Theme.SUB);
+		createRoomBtn.setForeground(Theme.TEXT);
+		createRoomBtn.setFocusPainted(false);
+		createRoomBtn.setBorderPainted(false);
+		createRoomBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		createRoomBtn.addActionListener(e -> openCreateRoomDialog());
+		
+		JPanel headerBtnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+		headerBtnPanel.setOpaque(false);
+		headerBtnPanel.add(createRoomBtn);
+		headerBtnPanel.add(noticeBtn);
+		
 		headerBar.add(titleLabel, BorderLayout.WEST);
-		headerBar.add(noticeBtn, BorderLayout.EAST);
+		headerBar.add(headerBtnPanel, BorderLayout.EAST);
 		topSection.add(headerBar, BorderLayout.NORTH);
 		
 		profilePanel = new JPanel(new BorderLayout(12, 0));
@@ -374,6 +392,7 @@ public class MainFrame extends JFrame{
 						case Protocol.LOBBY_NOTICE -> handleLobbyNotice(msg);
 						case Protocol.ROOM_CREATED -> handleRoomCreated(msg);
 						case Protocol.ROOM_FAIL -> handleRoomFail(msg);
+						case Protocol.NOTICE -> handleRoomNotice(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
@@ -394,6 +413,41 @@ public class MainFrame extends JFrame{
 			}
 			
 		});
+	}
+	
+	private void openCreateRoomDialog() {
+		List<String[]> members = new ArrayList<>();
+		List<UserItem> sorted = new ArrayList<>(userMap.values());
+		sorted.sort(Comparator.comparing((UserItem u) -> !u.dept.equals(myDepartment))
+				.thenComparing(u -> u.dept)
+				.thenComparing(u -> u.name));
+		for (UserItem u : sorted) {
+			members.add(new String[] { u.id, u.name, u.dept });
+		}
+		
+		CreateRoomDialog dialog = new CreateRoomDialog(this, members, new CreateRoomDialog.CreateRoomCallback() {
+			@Override
+			public void onCreateDm(String targetId, String targetName) {
+				if (cm != null && cm.isConnected()) {
+					pendingDmTargetName = targetName;
+					cm.send(new Message(Protocol.ROOM_CREATE, "DM", "", "1", targetId));
+				}
+			}
+			
+			@Override
+			public void onCreateGroup(String roomName, List<String> memberIds) {
+				if (cm != null && cm.isConnected()) {
+					List<String> fields = new ArrayList<>();
+					fields.add("GROUP");
+					fields.add(roomName);
+					fields.add(String.valueOf(memberIds.size()));
+					fields.addAll(memberIds);
+					pendingGroupCreate = true;
+					cm.send(new Message(Protocol.ROOM_CREATE, fields.toArray(new String[0])));
+				}
+			}
+		});
+		dialog.setVisible(true);
 	}
 	
 	// 전체 접속자 목록 수신
@@ -513,6 +567,11 @@ public class MainFrame extends JFrame{
 			}
 		}
 		
+		String[] notice = roomNoticeMap.get(room.id);
+		if (notice!= null) {
+			chatFrame.setRoomNotice(notice[0], notice[1]);
+		}
+		
 		openChatFrames.put(room.id, chatFrame);
 		chatFrame.setVisible(true);
 	}
@@ -557,6 +616,7 @@ public class MainFrame extends JFrame{
 			return;
 		}
 		pendingDmTargetName = target.name;
+		
 		cm.send(new Message(Protocol.ROOM_CREATE, "DM", "", "1", target.id));
 	}
 	
@@ -589,12 +649,18 @@ public class MainFrame extends JFrame{
 			pendingDmTargetName = null;
 			openChatRoom(room);
 		}
+		
+		if (pendingGroupCreate && "GROUP".equals(roomType)) {
+			pendingGroupCreate = false;
+			openChatRoom(room);
+		}
 	}
 	
 	// 방 생성 실패 수신
 	// ROOM_FAIL|사유
 	private void handleRoomFail(Message msg) {
 		pendingDmTargetName = null;
+		pendingGroupCreate = false;
 		String reason = (msg.size() > 0 && !msg.get(0).isEmpty())
 				? msg.get(0) : "채팅방을 생성할 수 없습니다.";
 		JOptionPane.showMessageDialog(this, reason, "채팅방 생성 실패", JOptionPane.WARNING_MESSAGE);
@@ -676,7 +742,7 @@ public class MainFrame extends JFrame{
 					this,
 					"현재 공지를 삭제하시겠습니까?",
 					"공지 삭제",
-					JOptionPane.YES_OPTION
+					JOptionPane.YES_NO_OPTION
 			);
 			if (confirm != JOptionPane.YES_OPTION) {
 				return;
@@ -685,6 +751,29 @@ public class MainFrame extends JFrame{
 		
 		if (cm != null && cm.isConnected()) {
 			cm.send(new Message(Protocol.LOBBY_NOTICE_SET, trimmed));
+		}
+	}
+	
+	// 방 공지 수신
+	// NOTICE|방 ID|게시자 ID|내용
+	private void handleRoomNotice(Message msg) {
+		if (msg.size() < 3) {
+			LOGGER.warning("NOTICE 필드 부족: " + msg.size());
+			return;
+		}
+		String roomId = msg.get(0);
+		String content = msg.get(2);
+		String dateText = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
+		
+		if (content.trim().isEmpty()) {
+			roomNoticeMap.remove(roomId);
+		}else {
+			roomNoticeMap.put(roomId, new String[] { content, dateText });
+		}
+		
+		ChatFrame frame = openChatFrames.get(roomId);
+		if (frame != null) {
+			frame.setRoomNotice(content, dateText);
 		}
 	}
 	
