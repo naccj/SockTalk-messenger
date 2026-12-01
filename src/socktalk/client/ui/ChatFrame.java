@@ -1,13 +1,18 @@
 package socktalk.client.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Image;
+import java.net.URL;
+import java.util.logging.Logger;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -34,6 +39,10 @@ public class ChatFrame extends JFrame{
 	private JScrollPane scrollPane;
 	private JTextField inputField;
 	private JButton sendBtn;
+	private JButton fileBtn;
+	private JButton emoticonBtn;
+	
+	private static final Logger LOGGER = Logger.getLogger(ChatFrame.class.getName());
 	
 	public ChatFrame(ConnectionManager cm, String roomId, String roomTitle, String roomType, String myId) {
 		this.cm = cm;
@@ -62,9 +71,9 @@ public class ChatFrame extends JFrame{
 	
 	private void initComponent() {
 		JPanel headerPanel = new JPanel(new BorderLayout());
-		headerPanel.setBackground(Theme.SUB);
+		headerPanel.setBackground(Theme.SURFACE);
 		headerPanel.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.PRIMARY),
+				BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER),
 				BorderFactory.createEmptyBorder(12, 16, 12, 16)
 		));
 		
@@ -75,7 +84,7 @@ public class ChatFrame extends JFrame{
 		String typeText = "DEPT".equals(roomType) ? "부서 단체방" : "GROUP".equals(roomType) ? "그룹 채팅" : "1:1 채팅";
 		JLabel typeLabel = new JLabel(typeText);
 		typeLabel.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
-		typeLabel.setForeground(Theme.TEXT);
+		typeLabel.setForeground(Theme.TEXT_MUTED);
 		
 		headerPanel.add(titleLabel, BorderLayout.WEST);
 		headerPanel.add(typeLabel, BorderLayout.EAST);
@@ -98,17 +107,19 @@ public class ChatFrame extends JFrame{
 		scrollPane.getVerticalScrollBar().setUnitIncrement(16);
 		add(scrollPane, BorderLayout.CENTER);
 		
-		// 입력창
-		JPanel inputPanel = new JPanel(new BorderLayout(8, 0));
-		inputPanel.setBackground(Color.WHITE);
-		inputPanel.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.SUB),
-				BorderFactory.createEmptyBorder(10, 12, 10, 12)
-		));
+		JPanel bottomPanel = new JPanel(new BorderLayout());
+		bottomPanel.setBackground(Theme.SURFACE);
+		bottomPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.DIVIDER));
+		
+		// 입력줄
+		JPanel inputRow = new JPanel(new BorderLayout(8, 0));
+		inputRow.setBackground(Theme.SURFACE);
+		inputRow.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
 		
 		inputField = new JTextField();
 		inputField.setFont(new Font(Theme.FONT, Font.PLAIN, 13));
 		inputField.setForeground(Theme.TEXT);
+		inputField.setBackground(Theme.SURFACE);
 		inputField.addActionListener(e -> sendMessage());
 		
 		sendBtn = new JButton("전송");
@@ -117,12 +128,52 @@ public class ChatFrame extends JFrame{
 		sendBtn.setForeground(Theme.TEXT_ON_COLOR);
 		sendBtn.setFocusPainted(false);
 		sendBtn.setBorderPainted(false);
+		sendBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		sendBtn.setPreferredSize(new Dimension(68, 34));
 		sendBtn.addActionListener(e -> sendMessage());
 		
-		inputPanel.add(inputField, BorderLayout.CENTER);
-		inputPanel.add(sendBtn, BorderLayout.EAST);
-		add(inputPanel, BorderLayout.SOUTH);
+		inputRow.add(inputField, BorderLayout.CENTER);
+		inputRow.add(sendBtn, BorderLayout.EAST);
+		
+		JPanel toolBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+		toolBar.setBackground(Theme.SURFACE);
+		toolBar.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
+		
+		emoticonBtn = createToolIconButton("/icons/emoticon.png", "이모티콘");
+		fileBtn = createToolIconButton("/icons/file.png", "파일");
+		
+		toolBar.add(emoticonBtn);
+		toolBar.add(fileBtn);
+		
+		bottomPanel.add(inputRow, BorderLayout.CENTER);
+		bottomPanel.add(toolBar, BorderLayout.SOUTH);
+		add(bottomPanel, BorderLayout.SOUTH);
+	}
+	
+	private JButton createToolIconButton(String iconPath, String label) {
+		ImageIcon icon = loadScaledIcon(iconPath, 20, 20);
+		JButton btn = (icon != null) ? new JButton(icon) : new JButton(label);
+		btn.setToolTipText(label);
+		btn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		btn.setBackground(Theme.SURFACE);
+		btn.setForeground(Theme.TEXT_MUTED);
+		btn.setFocusPainted(false);
+		btn.setBorderPainted(false);
+		btn.setContentAreaFilled(false);
+		btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		return btn;
+		
+	}
+	
+	private ImageIcon loadScaledIcon(String path, int width, int height) {
+		URL imgUrl = getClass().getResource(path);
+		if (imgUrl == null) {
+			LOGGER.warning("아이콘 리소스를 찾을 수 없음: " + path);
+			return null;
+		}
+		ImageIcon origin = new ImageIcon(imgUrl);
+		Image scaled = origin.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
+		return new ImageIcon(scaled);
 	}
 	
 	private void sendMessage() {
