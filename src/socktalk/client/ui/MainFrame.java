@@ -373,7 +373,7 @@ public class MainFrame extends JFrame{
 						case Protocol.CHAT -> handleChat(msg);
 						case Protocol.LOBBY_NOTICE -> handleLobbyNotice(msg);
 						case Protocol.ROOM_CREATED -> handleRoomCreated(msg);
-						case Protocol.ROOM_FAILT -> handleRoomFail(msg);
+						case Protocol.ROOM_FAIL -> handleRoomFail(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
