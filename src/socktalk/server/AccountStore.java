@@ -86,7 +86,17 @@ public class AccountStore {
 		}
 		return null;
 	}
-
+	
+	/* 아이디로 계정을 찾음 */
+	public Account find(String id) {
+		for (Account a : accounts) {
+			if (a.id.equals(id)) {
+				return a;
+			}
+		}
+		return null;
+	}
+	
 	public List<Account> getAll() {
 		return new ArrayList<Account>(accounts);
 	}

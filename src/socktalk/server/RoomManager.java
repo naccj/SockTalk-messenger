@@ -2,6 +2,7 @@ package socktalk.server;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Vector;
@@ -32,6 +33,7 @@ public class RoomManager {
 		Vector<String[]> history = new Vector<String[]>(); // {송신자ID, 시간, 내용}
 		String notice = "";
 		String noticeWriter = "";
+		String[] pair = null; // 1:1의 두사람
 		
 		Room(String id, String name, String type) {
 			this.id = id;
@@ -61,10 +63,17 @@ public class RoomManager {
 				logger.info("부서 단체방 생성: " + room.id);
 			}
 			
+			boolean added = false;
+			
 			if (!room.members.contains(handler.getUserID())) {
 				room.members.add(handler.getUserID());
+				added = true;
 			}
 			handler.send(makeRoomList(handler.getUserID()));
+			sendAllMembers(handler);
+			if (added) {
+				sendMembers(room, handler);
+			}
 			sendNotices(handler);
 			sendHistory(handler);
 		}
@@ -86,7 +95,7 @@ public class RoomManager {
 			return;
 		}
 		if (!isDm && name.trim().isEmpty()) {
-			fail(handler, "그룹 방 이름을 입력해 주세요.");
+			fail(handler, "그룹 이름을 입력해 주세요.");
 			return;
 		}
 		if (isDm && (ids.size() != 1 || ids.get(0).equals(me))) {
@@ -117,28 +126,43 @@ public class RoomManager {
 				Room old = findDm(me, invited.get(0));
 				
 				if (old != null) {
-					handler.send(new Message(Protocol.ROOM_CREATED, old.id, old.name, old.type));
+					if (!old.members.contains(me)) {
+						old.members.add(me);
+						sendMembers(old);
+					}
+					handler.send(new Message(Protocol.ROOM_CREATED, old.id, nameFor(old, me), old.type));
 					return;
 				}
 			}
 			
 			Room room = new Room(type + "_" + nextRoomNo++, isDm ? "" : name.trim(), type);
 			
+			if (isDm) {
+				room.pair = new String[] {me, invited.get(0)};
+			}
 			room.members.add(me);
 			room.members.addAll(invited);
 			rooms.add(room);
 			
-			Message msg = new Message(Protocol.ROOM_CREATED, room.id, room.name, room.type);
 			
 			for (String id : room.members) {
 				ClientHandler c = server.findUser(id);
 				
 				if (c != null) {
-					c.send(msg);
+					c.send(new Message(Protocol.ROOM_CREATED, room.id, nameFor(room, id), room.type));
 				}
 			}
+			sendMembers(room);
 			logger.info("방을 만들었습니다: " + room.id + ", 멤버 " + room.members.size() + "명, 요청자 " + me);
 		}
+	}
+	
+	/* 보여줄 방 이름 (1:1은 상대아이디가 방 이름) */
+	private String nameFor(Room r, String userID) {
+		if(r.pair == null) {
+			return r.name;
+		}
+		return r.pair[0].equals(userID) ? r.pair[1] : r.pair[0];
 	}
 	
 	private void fail(ClientHandler handler, String reason) {
@@ -155,10 +179,78 @@ public class RoomManager {
 		return false;
 	}
 	
+	/*
+	 * ROOM_LEAVE|방ID
+	 * */
+	public boolean leave(ClientHandler handler, String roomID) {
+		synchronized (server) {
+			Room room = findRoom(roomID);
+			
+			if (room == null || room.type.equals(TYPE_DEPT) || !room.members.contains(handler.getUserID())) {
+				return false;
+			}
+			
+			room.members.remove(handler.getUserID());
+			handler.send(makeRoomList(handler.getUserID()));
+			
+			if (room.members.isEmpty()) {
+				rooms.remove(room);
+			}
+			else {
+				sendMembers(room);
+			}
+		}
+		logger.info("방에서 나갔습니다: " + roomID + ", " + handler.getUserID());
+		return true;
+	}
+	
+	/* ROOM_MEMBERS|방ID|n|(아이디|이름|상태)*n */
+	private Message makeMembers(Room room) {
+		List<String> fields = new ArrayList<String>();
+		
+		fields.add(room.id);
+		fields.add(String.valueOf(room.members.size()));
+		for (String id : room.members) {
+			AccountStore.Account a = server.getAccounts().find(id);
+			ClientHandler c = server.findUser(id);
+			
+			fields.add(room.id);
+			fields.add(a == null ? id : a.name);
+			fields.add(c == null ? ClientHandler.STATUS_OFFLINE : c.getStatus());
+		}
+		return new Message(Protocol.ROOM_MEMBERS, fields.toArray(new String[0]));
+	}
+	
+	/* 방의 접속 중인 멤버 전체에게 참여자 목록을 보냄 */
+	private void sendMembers(Room room, ClientHandler except) {
+		Message msg = makeMembers(room);
+		
+		for (String id : room.members) {
+			ClientHandler c = server.findUser(id);
+			
+			if (c != null & c!= except) {
+				c.send(msg);
+			}
+		}
+	}
+	
+	private void sendMembers(Room room) {
+		sendMembers(room, null);
+	}
+	
+	/* 로그인한 사람이 멤버인 모든 방의 참여자 목록을 보냄 */
+	private void sendAllMembers(ClientHandler handler) {
+		for (Room r : rooms) {
+			if (r.members.contains(handler.getUserID())) {
+				handler.send(makeMembers(r));
+			}
+		}
+	}
+	
 	/* 두 사람이 멤버인 DM방을 찾음 없으면 null */
 	private Room findDm(String a, String b) {
 		for (Room r : rooms) {
-			if (r.type.equals(TYPE_DM) && r.members.contains(a) && r.members.contains(b)) {
+			if (r.pair != null && Arrays.asList(r.pair).contains(a) && Arrays.asList(r.pair).contains(b)) {
 				return r;
 			}
 		}
@@ -269,7 +361,7 @@ public class RoomManager {
 		for (Room r : rooms) {
 			if (r.members.contains(userID)) {
 				fields.add(r.id);
-				fields.add(r.name);
+				fields.add(nameFor(r, userID));
 				fields.add(r.type);
 				count++;
 			}
