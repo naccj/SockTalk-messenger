@@ -139,9 +139,11 @@ public class ClientHandler extends Thread {
 		else if (msg.getType().equals(Protocol.ROOM_CREATE)) {
 			handleRoomCreate(msg);
 		}
+		else if (msg.getType().equals(Protocol.ROOM_LEAVE)) {
+			handleRoomLeave(msg);
+		}
 		
 		else {
-			// TODO : 나가기 메세지는 다음 이슈에서 추가
 			logger.info("수신 "+ userID + ": " + msg);			
 		}
 	}
@@ -174,6 +176,13 @@ public class ClientHandler extends Thread {
 			return;
 		}
 		server.getNoticeManager().setLobbyNotice(this, msg.get(0));
+	}
+	
+	/* ROOM_LEAVE|방ID */
+	private void handleRoomLeave(Message msg) {
+		if (msg.size() != 1 || !server.getRoomManager().leave(this, msg.get(0))) {
+			logger.warning("잘못된 방 나가기 요청을 무시했습니다: " + userID);
+		}
 	}
 
 		/* ROOM_CREATE|종류|방이름|m|아이디*m -> ROOM_CREATED|방ID|이름|종류, 거부시 요청자에게 ROOM_FAIL|사유 */
