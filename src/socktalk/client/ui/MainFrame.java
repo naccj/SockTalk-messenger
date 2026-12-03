@@ -67,6 +67,8 @@ public class MainFrame extends JFrame{
 	private Map<String, List<ChatRecord>> chatHistoryMap = new LinkedHashMap<>();
 	// <방 ID, {공지 내용, 날짜}>
 	private Map<String, String[]> roomNoticeMap = new LinkedHashMap<>();
+	// <방 ID, 참여자 목록({아이디, 이름, 상태})>
+	private Map<String, List<String[]>> roomMembersMap = new LinkedHashMap<>();
 	
 	private StatusMenu statusMenu;
 	private CardLayout cardLayout;
@@ -82,6 +84,7 @@ public class MainFrame extends JFrame{
 	private DefaultListModel<RoomItem> chatRoomListModel;
 	
 	private static final Logger LOGGER = Logger.getLogger(MainFrame.class.getName());
+	private final long openedAt = System.currentTimeMillis();
 	
 	public MainFrame(ConnectionManager cm, String userId, String userName, String department) {
 		this.cm = cm;
@@ -393,6 +396,7 @@ public class MainFrame extends JFrame{
 						case Protocol.ROOM_CREATED -> handleRoomCreated(msg);
 						case Protocol.ROOM_FAIL -> handleRoomFail(msg);
 						case Protocol.NOTICE -> handleRoomNotice(msg);
+						case Protocol.ROOM_MEMBERS -> handleRoomMembers(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
@@ -572,6 +576,17 @@ public class MainFrame extends JFrame{
 			chatFrame.setRoomNotice(notice[0], notice[1]);
 		}
 		
+		List<String[]> members = roomMembersMap.get(room.id);
+		if (members != null) {
+			chatFrame.updateMembers(members);
+		}
+		
+		chatFrame.setOnLeaveRoom(() -> {
+			chatHistoryMap.remove(room.id);
+			roomNoticeMap.remove(room.id);
+			roomMembersMap.remove(room.id);
+		});
+		
 		openChatFrames.put(room.id, chatFrame);
 		chatFrame.setVisible(true);
 	}
@@ -583,6 +598,15 @@ public class MainFrame extends JFrame{
 		openChatFrames.clear();
 	}
 	
+	// 채팅방 제목
+	private String resolveRoomTitle(String roomName, String roomType) {
+		if ("DM".equals(roomType)) {
+			UserItem user = userMap.get(roomName);
+			return (user != null) ? user.name : roomName;
+		}
+		return roomName;
+	}
+	
 	// 참여 중인 방 목록 수신
 	// ROOM_LIST|n|(방ID|이름|종류)*n
 	private void handleRoomList(Message msg) {
@@ -591,6 +615,7 @@ public class MainFrame extends JFrame{
 		}
 		
 		try {
+			Map<String, RoomItem> prevRooms = new LinkedHashMap<>(roomMap);
 			int n = Integer.parseInt(msg.get(0));
 			roomMap.clear();
 			for (int i = 0; i < n; i++) {
@@ -599,9 +624,12 @@ public class MainFrame extends JFrame{
 					break;
 				}
 				String roomId = msg.get(base);
-				String roomName = msg.get(base + 1);
 				String roomType = msg.get(base + 2);
-				roomMap.put(roomId, new RoomItem(roomId, roomType, roomName, "", ""));
+				String roomName = resolveRoomTitle(msg.get(base + 1), roomType);
+				RoomItem prev = prevRooms.get(roomId);
+				String lastMsg = (prev != null) ? prev.lastMsg : "";
+				String time = (prev != null) ? prev.time : "";
+				roomMap.put(roomId, new RoomItem(roomId, roomType, roomName, lastMsg, time));
 			}
 			refreshRoomList();
 		}catch (NumberFormatException e) {
@@ -628,14 +656,9 @@ public class MainFrame extends JFrame{
 			return;
 		}
 		String roomId = msg.get(0);
-		String roomName = msg.get(1);
 		String roomType = msg.get(2);
-		
-		// 1:1 방 이름이 비어있으면 요청한 상대 이름으로 표시
-		if (roomName.isEmpty() && "DM".equals(roomType) && pendingDmTargetName != null) {
-			roomName = pendingDmTargetName;
-		}
-		
+		String roomName = resolveRoomTitle(msg.get(1), roomType);
+	
 		// 이미 목록에 있는 방(기존 1:1 재입장 등)이면 마지막 메시지 유지
 		RoomItem room = roomMap.get(roomId);
 		if (room == null) {
@@ -679,17 +702,21 @@ public class MainFrame extends JFrame{
 		String time = msg.get(2);
 		String content = msg.get(3);
 		
+		RoomItem room = roomMap.get(roomId);
 		String senderName;
-		if(senderId.equals(myId)) {
+		if (senderId.equals(myId)) {
 			senderName = myName;
-		} else {
+		}else {
 			UserItem user = userMap.get(senderId);
-			senderName = (user != null) ? user.name : senderId;
+			if (user != null) {
+				senderName = (room != null && "GROUP".equals(room.type))
+						? "[" + user.dept + "] " + user.name : user.name;
+			}else {
+				senderName = senderId;
+			}
 		}
 		
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>()).add(new ChatRecord(senderId, senderName, time, content));
-		
-		RoomItem room = roomMap.get(roomId);
 		if (room != null) {
 			room.lastMsg = content;
 			room.time = time;
@@ -699,6 +726,9 @@ public class MainFrame extends JFrame{
 		ChatFrame frame = openChatFrames.get(roomId);
 		if(frame != null) {
 			frame.appendMessage(senderId, senderName, time, content);
+		} else if (room != null && "DM".equals(room.type) && !senderId.equals(myId)
+				&& System.currentTimeMillis() - openedAt > 1000) {
+			openChatRoom(room);
 		}
 	}
 	
@@ -774,6 +804,35 @@ public class MainFrame extends JFrame{
 		ChatFrame frame = openChatFrames.get(roomId);
 		if (frame != null) {
 			frame.setRoomNotice(content, dateText);
+		}
+	}
+	
+	// 방 참여자 목록 수신
+	// ROOM_MEMBERS|방ID|n|(아이디|이름|상태)xn
+	private void handleRoomMembers(Message msg) {
+		if (msg.size() < 2) {
+			LOGGER.warning("ROOM_MEMBERS 필드 부족: " + msg.size());
+			return;
+		}
+		try {
+			String roomId = msg.get(0);
+			int n = Integer.parseInt(msg.get(1));
+			List<String[]> members = new ArrayList<>();
+			for (int i = 0; i < n; i++) {
+				int base = 2 + i * 3;
+				if (base + 2 >= msg.size()) {
+					break;
+				}
+				members.add(new String[] { msg.get(base), msg.get(base + 1), msg.get(base + 2) });
+			}
+			roomMembersMap.put(roomId, members);
+			
+			ChatFrame frame = openChatFrames.get(roomId);
+			if (frame != null) {
+				frame.updateMembers(members);
+			}
+		}catch (NumberFormatException e) {
+			LOGGER.warning("ROOM_MEMBERS 파싱 오류: " + e.getMessage());
 		}
 	}
 	
@@ -884,42 +943,32 @@ public class MainFrame extends JFrame{
 			
 			AvatarPanel avatar = new AvatarPanel(item.name.substring(0, 1), Theme.PRIMARY);
 			
-			JPanel textBox = new JPanel(new GridLayout(2, 1));
-			textBox.setOpaque(false);
-			
 			JLabel nameLbl = new JLabel(item.name);
 			nameLbl.setFont(new Font(Theme.FONT, Font.BOLD, 13));
 			nameLbl.setForeground(Theme.TEXT);
-			
-			JLabel deptLbl = new JLabel(item.dept);
-			deptLbl.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
-			deptLbl.setForeground(Theme.TEXT);
-			
-			textBox.add(nameLbl);
-			textBox.add(deptLbl);
 			
 			String statusText;
 			Color statusColor;
 			switch (item.status) {
 				case "AVAILABLE" -> { 
 					statusText = "대화가능"; 
-					statusColor = Theme.PRIMARY; 
+					statusColor = Theme.STATUS_AVAILABLE; 
 				}
 				case "AWAY" -> { 
 					statusText = "자리비움"; 
-					statusColor = Theme.ACCENT; 
+					statusColor = Theme.STATUS_AWAY; 
 				}
 				case "BUSY" -> { 
 					statusText = "다른용무중"; 
-					statusColor = Theme.ACCENT; 
+					statusColor = Theme.STATUS_BUSY; 
 				}
 				case "DND" -> { 
 					statusText = "방해금지"; 
-					statusColor = Theme.TEXT; 
+					statusColor = Theme.STATUS_DND; 
 				}
 				default -> {
 					statusText = "오프라인"; 
-					statusColor = Theme.TEXT; 
+					statusColor = Theme.STATUS_OFFLINE; 
 				}
 			}
 			
@@ -928,7 +977,7 @@ public class MainFrame extends JFrame{
 			statusLbl.setForeground(statusColor);
 			
 			row.add(avatar, BorderLayout.WEST);
-			row.add(textBox, BorderLayout.CENTER);
+			row.add(nameLbl, BorderLayout.CENTER);
 			row.add(statusLbl, BorderLayout.EAST);
 			return row;
 		}
@@ -946,7 +995,7 @@ public class MainFrame extends JFrame{
 			Color badgeColor = "DEPT".equals(item.type) ? Theme.ACCENT 
 					: "GROUP".equals(item.type) ? Theme.PRIMARY
 					: Theme.SUB;
-			String initial = (item.title != null && !item.title.isEmpty()) ? item.title.substring(0, 1) : "?";
+			String initial = (item.title != null && !item.title.isEmpty()) ? item.title.substring(0, 1) : "";
 			AvatarPanel avatar = new AvatarPanel(initial, badgeColor);
 			
 			JPanel centerBox = new JPanel(new GridLayout(2, 1, 0, 2));
