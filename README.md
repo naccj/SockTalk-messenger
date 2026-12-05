@@ -94,7 +94,7 @@ socktalk-messenger/
    │  ├─ ClientHandler.java
    │  ├─ AccountStore.java       # 로그인 검증, 계정 추가, 부서 이동
    │  ├─ RoomManager.java        # 부서 단체방, 1:1·그룹, 방 만들기, 방 공지, 최근 대화 기록
-   │  ├─ StatusManager.java		 # 활동상태 (대화가능, 자리비움 등) 변경과 전파
+   │  ├─ StatusManager.java      # 활동상태 (대화가능, 자리비움 등) 변경과 전파
    │  ├─ NoticeManager.java      # 로비 공지
    │  ├─ FileTransferHandler.java
    │  ├─ admin/                  # 관리자 화면 (서버 창, 이 패키지만 Swing 허용)
@@ -117,7 +117,7 @@ socktalk-messenger/
          ├─ CreateRoomDialog.java     # 방 만들기
          ├─ StatusMenu.java           # 활동상태 선택 메뉴
          ├─ ProfileDialog.java        # 내 정보
-         ├─ component/                # BubblePanel, EmoticonPicker 등
+         ├─ component/                # BubblePanel, EmoticonPicker, EmoticonManager 등
          # 추가시: UserInfoDialog.java (다른 사원 정보 조회)
 ```
 
@@ -131,7 +131,7 @@ socktalk-messenger/
 | 대화창 | 말풍선, 이모티콘, 파일 전송, 공지 |
 | 내 정보 | 프로필 확인 |
 | 방 만들기 | 초대할 구성원 목록 선택 |
-| 관리자 화면 | 구성원 관리(부서, 비밀번호 변경 등) |
+| 관리자 화면 | 구성원 관리(계정 추가, 부서 이동) |
 
 > 완성 후 화면 캡처를 `docs/ui/`에 추가하고 이 표에 연결합니다.
 

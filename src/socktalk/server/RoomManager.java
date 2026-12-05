@@ -23,7 +23,7 @@ public class RoomManager {
 	public static final String TYPE_GROUP = "GROUP";
 	public static final String TYPE_DM = "DM";
 	
-	private static final int MAX_HISTORY = 50; // 방마다 남겨두는 최근 대화 수, 재접속시 보내줌
+	private static final int MAX_HISTORY = 50;	// 방마다 남겨두는 최근 대화 수, 재접속시 보내줌
 	
 	private static class Room {
 		String id;
@@ -58,7 +58,7 @@ public class RoomManager {
 			Room room = findRoom(deptRoomID(handler.getDept()));
 			
 			if (room == null) {
-				room = new Room(deptRoomID(handler.getDept()), handler.getDept() + "단체방", TYPE_DEPT);
+				room = new Room(deptRoomID(handler.getDept()), handler.getDept() + "부서", TYPE_DEPT);
 				rooms.add(room);
 				logger.info("부서 단체방 생성: " + room.id);
 			}
@@ -214,7 +214,7 @@ public class RoomManager {
 			AccountStore.Account a = server.getAccounts().find(id);
 			ClientHandler c = server.findUser(id);
 			
-			fields.add(room.id);
+			fields.add(id);
 			fields.add(a == null ? id : a.name);
 			fields.add(c == null ? ClientHandler.STATUS_OFFLINE : c.getStatus());
 		}
