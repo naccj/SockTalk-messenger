@@ -1,21 +1,28 @@
 package socktalk.client.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Image;
 import java.net.URL;
+import java.util.List;
 import java.util.logging.Logger;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.DefaultListModel;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
@@ -38,6 +45,9 @@ public class ChatFrame extends JFrame{
 	private String myId;
 	
 	private NoticePanel noticePanel;
+	private JButton membersBtn;
+	private DefaultListModel<String[]> membersListModel = new DefaultListModel<>();
+	private Runnable onLeaveRoom;
 	private JPanel messageListPanel;
 	private JScrollPane scrollPane;
 	private JTextField inputField;
@@ -62,6 +72,10 @@ public class ChatFrame extends JFrame{
 		return roomId;
 	}
 	
+	public void setOnLeaveRoom(Runnable onLeaveRoom) {
+		this.onLeaveRoom = onLeaveRoom;
+	}
+	
 	private void initFrame() {
 		setTitle(roomTitle);
 		setSize(420, 620);
@@ -83,6 +97,9 @@ public class ChatFrame extends JFrame{
 				BorderFactory.createEmptyBorder(12, 16, 12, 16)
 		));
 		
+		JPanel headerLeft = new JPanel(new BorderLayout(0, 2));
+		headerLeft.setOpaque(false);
+		
 		JLabel titleLabel = new JLabel(roomTitle);
 		titleLabel.setFont(new Font(Theme.FONT, Font.BOLD, 16));
 		titleLabel.setForeground(Theme.TEXT);
@@ -92,21 +109,27 @@ public class ChatFrame extends JFrame{
 		typeLabel.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
 		typeLabel.setForeground(Theme.TEXT_MUTED);
 		
-		JButton noticeBtn = new JButton("공지");
-		noticeBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
-		noticeBtn.setBackground(Theme.SUB);
-		noticeBtn.setForeground(Theme.TEXT);
-		noticeBtn.setFocusPainted(false);
-		noticeBtn.setBorderPainted(false);
-		noticeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		headerLeft.add(titleLabel, BorderLayout.NORTH);
+		headerLeft.add(typeLabel, BorderLayout.SOUTH);
+		
+		membersBtn = createHeaderButton("참여자(0)", Theme.BG, Theme.TEXT);
+		membersBtn.addActionListener(e -> showMembersDialog());
+		
+		JButton noticeBtn = createHeaderButton("공지", Theme.SUB, Theme.TEXT);
 		noticeBtn.addActionListener(e -> handleSetRoomNotice());
 		
 		JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 		headerRight.setOpaque(false);
-		headerRight.add(typeLabel);
+		headerRight.add(membersBtn);
 		headerRight.add(noticeBtn);
 		
-		headerPanel.add(titleLabel, BorderLayout.WEST);
+		if (!"DEPT".equals(roomType)) {
+			JButton leaveBtn = createHeaderButton("나가기", Theme.BG, Theme.STATUS_BUSY);
+			leaveBtn.addActionListener(e -> handleLeaveRoom());
+			headerRight.add(leaveBtn);
+		}
+		
+		headerPanel.add(headerLeft, BorderLayout.WEST);
 		headerPanel.add(headerRight, BorderLayout.EAST);
 		
 		noticePanel = new NoticePanel();
@@ -176,6 +199,91 @@ public class ChatFrame extends JFrame{
 	
 	public void setRoomNotice(String content, String dateText) {
 		noticePanel.setNotice(content, dateText);
+	}
+	
+	private JButton createHeaderButton(String text, Color bg, Color fg) {
+		JButton btn = new JButton(text);
+		btn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		btn.setBackground(bg);
+		btn.setForeground(fg);
+		btn.setFocusPainted(false);
+		btn.setBorderPainted(false);
+		btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		return btn;
+	}
+	
+	public void updateMembers(List<String[]> members) {
+		membersListModel.clear();
+		if (members != null) {
+			for (String[] m : members) {
+				membersListModel.addElement(m);
+			}
+		}
+		membersBtn.setText("참여자(" + membersListModel.size() + ")");
+	}
+	
+	private void showMembersDialog() {
+		JDialog dialog = new JDialog(this, "참여자 목록 (" + membersListModel.size() + "명)", true);
+		dialog.setSize(280, 360);
+		dialog.setLocationRelativeTo(this);
+		dialog.setLayout(new BorderLayout());
+		
+		JList<String[]> memberList = new JList<>(membersListModel);
+		memberList.setBackground(Theme.SURFACE);
+		memberList.setCellRenderer(new DefaultListCellRenderer() {
+			@Override
+			public Component getListCellRendererComponent(
+					JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+				String[] m = (String[]) value;
+				String name = m[1];
+				String status = m[2];
+				
+				JPanel row = new JPanel(new BorderLayout());
+				row.setBackground(Theme.SURFACE);
+				row.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+				
+				JLabel nameLbl = new JLabel(name);
+				nameLbl.setFont(new Font(Theme.FONT, Font.BOLD, 13));
+				nameLbl.setForeground(Theme.TEXT);
+				
+				row.add(nameLbl);
+				return row;
+			}
+		});
+		
+		JScrollPane memberScroll = new JScrollPane(memberList);
+		memberScroll.setBorder(null);
+		dialog.add(memberScroll, BorderLayout.CENTER);
+		
+		JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+		bottom.setBackground(Theme.SURFACE);
+		JButton closeBtn = createHeaderButton("닫기", Theme.BG, Theme.TEXT);
+		closeBtn.addActionListener(e -> dialog.dispose());
+		bottom.add(closeBtn);
+		dialog.add(bottom, BorderLayout.SOUTH);
+		
+		dialog.setVisible(true);
+	}
+	
+	// 방 나가기
+	// ROOM_LEAVE|방ID
+	private void handleLeaveRoom() {
+		int confirm = JOptionPane.showConfirmDialog(
+				this,
+				"채팅방을 나가시겠습니까?",
+				"방 나가기",
+				JOptionPane.YES_NO_OPTION
+		);
+		if (confirm != JOptionPane.YES_OPTION) {
+			return;
+		}
+		if (cm != null && cm.isConnected()) {
+			cm.send(new Message(Protocol.ROOM_LEAVE, roomId));
+		}
+		if (onLeaveRoom != null) {
+			onLeaveRoom.run();
+		}
+		dispose();
 	}
 	
 	private void handleSetRoomNotice() {

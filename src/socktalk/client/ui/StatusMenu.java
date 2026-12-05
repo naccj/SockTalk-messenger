@@ -17,9 +17,9 @@ public class StatusMenu extends JComboBox<String> {
 	public StatusMenu(ConnectionManager cm) {
 		super(LABELS);
 		setFont(new Font(Theme.FONT, Font.PLAIN, 11));
-		setBackground(Theme.BG);
+		setBackground(Theme.SURFACE);
 		setForeground(Theme.TEXT);
-		setPreferredSize(new Dimension(110, 28));
+		setPreferredSize(new Dimension(94, 24));
 		
 		addActionListener(e -> {
 			if (cm == null) {
