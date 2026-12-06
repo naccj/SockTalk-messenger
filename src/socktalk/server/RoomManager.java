@@ -228,7 +228,7 @@ public class RoomManager {
 		for (String id : room.members) {
 			ClientHandler c = server.findUser(id);
 			
-			if (c != null & c!= except) {
+			if (c != null && c!= except) {
 				c.send(msg);
 			}
 		}
@@ -293,6 +293,42 @@ public class RoomManager {
 		return true;
 	}
 	
+	public boolean isMember(String roomID, String userID) {
+		synchronized (server) {
+			Room room = findRoom(roomID);
+			
+			return room != null && room.members.contains(userID);
+		}
+	}
+	
+	public boolean addFile(String roomID, String userID, String fileID, String name, long size) {
+		synchronized (server) {
+			Room room = findRoom(roomID);
+			
+			if (room == null || !room.members.contains(userID)) {
+				return false;
+			}
+			
+			String time = new SimpleDateFormat("HH:mm").format(new Date());
+			
+			room.history.add(new String[] { userID, time, fileID, name, String.valueOf(size) });
+			if (room.history.size() > MAX_HISTORY) {
+				room.history.remove(0);
+			}
+			
+			Message msg = new Message(Protocol.FILE_NOTICE, room.id, userID, time, fileID, name, String.valueOf(size));
+			
+			for (String id : room.members) {
+				ClientHandler c = server.findUser(id);
+				
+				if (c != null) {
+					c.send(msg);
+				}
+			}
+		}
+		return true;
+	}
+	
 	/*
 	 * NOTICE_SET|방ID|내용 -> 작성자 포함 같은 방 멤버에게 NOTICE|방ID|게시자ID|내용 
 	 * 내용이 비었거나 공백일 경우 삭제
@@ -347,7 +383,12 @@ public class RoomManager {
 				continue;
 			}
 			for (String[] h : r.history) {
-				handler.send(new Message(Protocol.CHAT, r.id, h[0], h[1], h[2]));
+				if (h.length == 5) {
+					handler.send(new Message(Protocol.FILE_NOTICE, r.id, h[0], h[1], h[2], h[3], h[4]));
+				}
+				else {
+					handler.send(new Message(Protocol.CHAT, r.id, h[0], h[1], h[2]));
+				}
 			}
 		}
 		
