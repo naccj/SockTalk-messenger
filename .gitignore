@@ -26,3 +26,4 @@ replay_pid*
 /bin/
 .metadata/.lock
 /.metadata
+/uploads

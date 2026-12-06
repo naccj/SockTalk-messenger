@@ -28,6 +28,7 @@ public class ServerMain {
 	private StatusManager statusManager = new StatusManager(this);
 	private RoomManager rooms = new RoomManager(this);
 	private NoticeManager notice = new NoticeManager(this);
+	private FileTransferHandler fileTransfer = new FileTransferHandler(this);
 	
 	/* 로그인한 접속자 수 (단순연결 제외) */
 	private int countUsers() {
@@ -42,6 +43,8 @@ public class ServerMain {
 	}
 	
 	public void start() {
+		new Thread(fileTransfer).start();
+		
 		try (ServerSocket serverSocket = new ServerSocket(Protocol.PORT)) {
 			logger.info("서버가 시작되었습니다. 포트: " + Protocol.PORT);
 			
