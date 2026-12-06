@@ -33,6 +33,7 @@ import javax.swing.SwingUtilities;
 import socktalk.client.Theme;
 import socktalk.client.net.ConnectionManager;
 import socktalk.client.ui.component.BubblePanel;
+import socktalk.client.ui.component.EmoticonPicker;
 import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
@@ -187,6 +188,8 @@ public class ChatFrame extends JFrame{
 		toolBar.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
 		
 		emoticonBtn = createToolIconButton("/icons/emoticon.png", "이모티콘");
+		EmoticonPicker emoticonPicker = new EmoticonPicker(e -> insertEmoticonCode(e.getActionCommand()));
+		emoticonBtn.addActionListener(e -> emoticonPicker.show(emoticonBtn, 0, -emoticonPicker.getPreferredSize().height));
 		fileBtn = createToolIconButton("/icons/file.png", "파일");
 		
 		toolBar.add(emoticonBtn);
@@ -359,6 +362,15 @@ public class ChatFrame extends JFrame{
 			cm.send(new Message(Protocol.CHAT, roomId, text));
 		}
 		inputField.setText("");
+		inputField.requestFocusInWindow();
+	}
+	
+	private void insertEmoticonCode(String name) {
+		String token = ":" + name + ":";
+		int pos = inputField.getCaretPosition();
+		String current = inputField.getText();
+		inputField.setText(current.substring(0, pos) + token + current.substring(pos));
+		inputField.setCaretPosition(pos + token.length());
 		inputField.requestFocusInWindow();
 	}
 	

@@ -1,16 +1,21 @@
 package socktalk.client.ui.component;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultStyledDocument;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 
 import socktalk.client.Theme;
 
@@ -67,42 +72,83 @@ public class BubblePanel extends JPanel{
 	// 텍스트 말풍선
 	private static JPanel createTextBubble(String text, boolean isMine) {
 		JPanel bubble = new JPanel(new BorderLayout());
-		bubble.setBackground(isMine ? Theme.PRIMARY : Color.WHITE);
+		bubble.setBackground(isMine ? Theme.PRIMARY : Theme.SURFACE);
 		bubble.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(isMine ? Theme.PRIMARY : Theme.SUB, 1, true),
 				BorderFactory.createEmptyBorder(8, 12, 8, 12)
 		));
 		
-		JTextArea textArea = new JTextArea(text);
-		textArea.setEditable(false);
-		textArea.setOpaque(false);
-		textArea.setLineWrap(true);
-		textArea.setWrapStyleWord(true);
-		textArea.setFont(new Font(Theme.FONT, Font.PLAIN, 13));
-		textArea.setForeground(isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT);
+		DefaultStyledDocument doc = new DefaultStyledDocument();
+		JTextPane textPane = new JTextPane(doc);
+		textPane.setEditable(false);
+		textPane.setFocusable(false);
+		textPane.setOpaque(false);
+		textPane.setBorder(null);
 		
-		// 긴 글일 때 MAX_BUBBLE_WIDTH로 자동 줄바꿈
-		int maxLineWidth = 0;
-		for (String line : text.split("\n", -1)) {
-			int w = textArea.getFontMetrics(textArea.getFont()).stringWidth(line);
-			if (w > maxLineWidth) {
-				maxLineWidth = w;
-			}
-		}
-		if (maxLineWidth > MAX_BUBBLE_WIDTH) {
-			textArea.setSize(new Dimension(MAX_BUBBLE_WIDTH, Short.MAX_VALUE));
-			textArea.setPreferredSize(new Dimension(MAX_BUBBLE_WIDTH, textArea.getPreferredSize().height));
+		SimpleAttributeSet textStyle = new SimpleAttributeSet();
+		StyleConstants.setFontFamily(textStyle, Theme.FONT);
+		StyleConstants.setFontSize(textStyle, 13);
+		StyleConstants.setForeground(textStyle, isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT);
+		
+		fillTextWithEmoticons(textPane, doc, text, textStyle);
+		
+		// 짧은 글은 내용 폭만큼, 긴 글일 때는 MAX_BUBBLE_WIDTH로 자동 줄바꿈
+		Dimension pref = textPane.getPreferredSize();
+		if (pref.width > MAX_BUBBLE_WIDTH) {
+			textPane.setSize(new Dimension(MAX_BUBBLE_WIDTH, Short.MAX_VALUE));
+			textPane.setPreferredSize(new Dimension(MAX_BUBBLE_WIDTH, textPane.getPreferredSize().height));
 		}
 		
-		bubble.add(textArea, BorderLayout.CENTER);
+		bubble.add(textPane, BorderLayout.CENTER);
 		return bubble;
 	}
 	
-	// 시간 표시
+	// ":이름:" 토큰을 찾아 등록된 이모티콘만 insertIcon, 나머지는 글자 그대로 삽입
+	private static void fillTextWithEmoticons(JTextPane textPane, DefaultStyledDocument doc, String text, SimpleAttributeSet style) {
+		int idx = 0;
+		while (idx < text.length()) {
+			int start = text.indexOf(':', idx);
+			if (start == -1) {
+				insertText(doc, text.substring(idx), style);
+				break;
+			}
+			int end = text.indexOf(':', start + 1);
+			if (end == -1) {
+				insertText(doc, text.substring(idx), style);
+				break;
+			}
+			
+			String name = text.substring(start + 1, end);
+			ImageIcon icon = EmoticonManager.getIcon(name);
+			if (icon != null) {
+				if (start > idx) {
+					insertText(doc, text.substring(idx, start), style);
+				}
+				textPane.setCaretPosition(doc.getLength());
+				textPane.insertIcon(icon);
+				idx = end + 1;
+			}else {
+				// 목록에 없는 이름은 ':'까지만 글자로 넣고 다음 ':'부터 다시 탐색
+				insertText(doc, text.substring(idx, start + 1), style);
+				idx = start + 1;
+			}
+		}
+	}
+	
+	private static void insertText(StyledDocument doc, String str, SimpleAttributeSet style) {
+		try{
+			doc.insertString(doc.getLength(), str, style);
+		}catch (BadLocationException e) {
+			// 끝 위치에만 삽입하므로 정상 시 미발생
+		}
+			
+	}
+	
 	private static JLabel createTimeLabel(String time) {
-		JLabel timeLbl = new JLabel(time);
-		timeLbl.setFont(new Font(Theme.FONT, Font.PLAIN, 10));
-		timeLbl.setForeground(Theme.TEXT);
-		return timeLbl;
+	JLabel timeLbl = new JLabel(time);
+	timeLbl.setFont(new Font(Theme.FONT, Font.PLAIN, 10));
+	timeLbl.setForeground(Theme.TEXT);
+	
+	return timeLbl;
 	}
 }

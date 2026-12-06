@@ -45,6 +45,7 @@ import javax.swing.SwingUtilities;
 import socktalk.client.Theme;
 import socktalk.client.net.ConnectionManager;
 import socktalk.client.net.MessageListener;
+import socktalk.client.ui.component.EmoticonManager;
 import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
@@ -718,7 +719,7 @@ public class MainFrame extends JFrame{
 		
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>()).add(new ChatRecord(senderId, senderName, time, content));
 		if (room != null) {
-			room.lastMsg = content;
+			room.lastMsg = EmoticonManager.isEmoticonMessage(content) ? "[이모티콘]" : content;
 			room.time = time;
 			refreshRoomList();
 		}
