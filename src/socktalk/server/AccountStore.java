@@ -3,8 +3,13 @@ package socktalk.server;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Vector;
@@ -33,8 +38,10 @@ public class AccountStore {
 	}
 
 	private Vector<Account> accounts = new Vector<Account>();
+	private String path;
 
 	public AccountStore(String path) {
+		this.path = path;
 		load(path);
 	}
 
@@ -99,5 +106,50 @@ public class AccountStore {
 	
 	public List<Account> getAll() {
 		return new ArrayList<Account>(accounts);
+	}
+	
+	/* 관리자 : 계정 추가 및 파일에 저장 */
+	public synchronized boolean add(String id, String password, String name, String dept) {
+		Account a= new Account(id, password, name, dept);
+		
+		accounts.add(a);
+		if(!save()) {
+			accounts.remove(a);
+			return false;
+		}
+		return true;
+	}
+	
+	/* 관리자 : 부서 변경 및 파일에 저장 */
+	public synchronized boolean changeDept(String id, String dept) {
+		for (int i = 0; i < accounts.size(); i++) {
+			Account old = accounts.get(i);
+			
+			if (old.id.equals(id)) {
+				accounts.set(i, new Account(old.id, old.password, old.name, dept));
+				if (!save()) {
+					accounts.set(i, old);
+					return false;
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	private boolean save() {
+		try(
+		PrintWriter pw = new PrintWriter(new OutputStreamWriter(new FileOutputStream(path), "UTF-8"))) {
+			for (Account a : accounts) {
+				pw.println(a.id + "|" + a.password + "|" + a.name + "|" + a.dept);
+			}
+			return !pw.checkError();
+			
+		} catch (IOException e) {
+			// TODO Auto-generated catch block
+			logger.log(Level.SEVERE, "계정 파일 저장 오류", e);
+			return false;
+		}
+
 	}
 }

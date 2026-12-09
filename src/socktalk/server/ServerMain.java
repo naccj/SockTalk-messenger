@@ -10,6 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import socktalk.common.Protocol;
+import socktalk.server.admin.AdminFrame;
 import socktalk.common.Message;
 
 /**
@@ -169,9 +170,49 @@ public class ServerMain {
 			}
 		}
 	}
+	
+	/* 관리자 : 사용자 목록 */
+	public synchronized Vector<String[]> getUserRows() {
+		Vector<String[]> rows = new Vector<String[]>();
+		
+		for (AccountStore.Account a : accounts.getAll()) {
+			rows.add(new String[] {a.id, a.name, a.dept});
+		}
+		return rows;
+	}
+	
+	/* 관리자 : 계정 추가 */
+	public synchronized String addAcc(String id, String pw, String name, String dept) {
+		if (accounts.find(id) != null) {
+			return "존재하는 아이디입니다.";
+		}
+		if (!accounts.add(id, pw, name, dept)) {
+			return "계정을 저장하지 못했습니다";
+		}
+		logger.info("계정을 추가했습니다: "  + id + ", " + dept);
+		return null;
+	}
+	
+	/* 관리자 : 부서 변경 */
+	public synchronized String mvDept(String id, String dept) {
+		AccountStore.Account a = accounts.find(id);
+		
+		if (a == null) {
+			return "존재하지 않는 사용자입니다.";
+		}
+		if (!accounts.changeDept(id, dept)) {
+			return "부서를 저장하지 못했습니다.";
+		}
+		rooms.leaveDeptRoom(id, a.dept);
+		logger.info("부서를 옮겼습니다: " + id + ", " + a.dept + " -> " + dept);
+		return null;
+	}
 
 	public static void main(String[] args) {
-		new ServerMain().start();
+		ServerMain server = new ServerMain();
+		
+		AdminFrame.open(server);
+		server.start();
 	}
 	
 }
