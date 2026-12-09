@@ -398,6 +398,7 @@ public class MainFrame extends JFrame{
 						case Protocol.ROOM_FAIL -> handleRoomFail(msg);
 						case Protocol.NOTICE -> handleRoomNotice(msg);
 						case Protocol.ROOM_MEMBERS -> handleRoomMembers(msg);
+						case Protocol.FILE_NOTICE -> handleFileNotice(msg);
 						default -> LOGGER.info("미처리 메시지: " + type);
 					}
 				});
@@ -567,8 +568,12 @@ public class MainFrame extends JFrame{
 		
 		List<ChatRecord> history = chatHistoryMap.get(room.id);
 		if (history != null) {
-			for(ChatRecord r : history) {
-				chatFrame.appendMessage(r.senderId, r.senderName, r.time, r.content);
+			for (ChatRecord r : history) {
+				if (r.isFile) {
+					chatFrame.appendFileMessage(r.senderId, r.senderName, r.time, r.fileId, r.fileName, r.fileSize);
+				} else {
+					chatFrame.appendMessage(r.senderId, r.senderName, r.time, r.content);
+				}
 			}
 		}
 		
@@ -733,6 +738,59 @@ public class MainFrame extends JFrame{
 		}
 	}
 	
+	// 파일 알림 수신
+	// FILE_NOTICE|방ID|송신자ID|시간|파일ID|파일명|크기
+	private void handleFileNotice(Message msg) {
+		if (msg.size() < 6) {
+			LOGGER.warning("FILE_NOTICE 필드 부족: " + msg.size());
+			return;
+		}
+		String roomId = msg.get(0);
+		String senderId = msg.get(1);
+		String time = msg.get(2);
+		String fileId = msg.get(3);
+		String fileName = msg.get(4);
+		long fileSize;
+		try {
+			fileSize = Long.parseLong(msg.get(5));
+		}catch(NumberFormatException e) {
+			LOGGER.warning("FILE_NOTICE 크기 파싱 오류: " + e.getMessage());
+			return;
+		}
+		
+		RoomItem room = roomMap.get(roomId);
+		String senderName;
+		if(senderId.equals(myId)) {
+			senderName = myName;
+		}else {
+			UserItem user = userMap.get(senderId);
+			if (user != null) {
+				senderName = (room != null && "GROUP".equals(room.type))
+						? "[" + user.dept + "] " + user.name
+						: user.name;
+			} else {
+				senderName = senderId;
+			}
+		}
+		
+		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>())
+				.add(ChatRecord.file(senderId, senderName, time, fileId, fileName, fileSize));
+		
+		if (room != null) {
+			room.lastMsg = "[파일] " + fileName;
+			room.time = time;
+			refreshRoomList();
+		}
+		
+		ChatFrame frame = openChatFrames.get(roomId);
+		if (frame != null) {
+			frame.appendFileMessage(senderId, senderName, time, fileId, fileName, fileSize);
+		}else if (room != null && "DM".equals(room.type) && !senderId.equals(myId) 
+				&& System.currentTimeMillis() - openedAt > 1000) {
+			openChatRoom(room);
+		}
+	}
+	
 	// 로비 공지 수신
 	// LOBBY_NOTICE|게시자ID|내용
 	private void handleLobbyNotice(Message msg) {
@@ -881,12 +939,24 @@ public class MainFrame extends JFrame{
 	private static class ChatRecord {
 		// 보낸 사람 ID, 보낸 사람 이름, 시간, 내용
 		String senderId, senderName, time, content;
+		boolean isFile;
+		String fileId, fileName;
+		long fileSize;
 		
 		ChatRecord(String senderId, String senderName, String time, String content){
 			this.senderId = senderId;
 			this.senderName = senderName;
 			this.time = time;
 			this.content = content;
+		}
+		
+		static ChatRecord file(String senderId, String senderName, String time, String fileId, String fileName, long fileSize) {
+			ChatRecord r = new ChatRecord(senderId, senderName, time, "");
+			r.isFile = true;
+			r.fileId = fileId;
+			r.fileName = fileName;
+			r.fileSize = fileSize;
+			return r;
 		}
 	}
 	
