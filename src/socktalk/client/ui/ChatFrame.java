@@ -8,6 +8,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Image;
+import java.io.File;
+import java.io.IOException;
 import java.net.URL;
 import java.util.List;
 import java.util.logging.Logger;
@@ -20,6 +22,7 @@ import javax.swing.DefaultListModel;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -32,6 +35,7 @@ import javax.swing.SwingUtilities;
 
 import socktalk.client.Theme;
 import socktalk.client.net.ConnectionManager;
+import socktalk.client.net.FileTransferClient;
 import socktalk.client.ui.component.BubblePanel;
 import socktalk.client.ui.component.EmoticonPicker;
 import socktalk.client.ui.component.NoticePanel;
@@ -191,6 +195,7 @@ public class ChatFrame extends JFrame{
 		EmoticonPicker emoticonPicker = new EmoticonPicker(e -> insertEmoticonCode(e.getActionCommand()));
 		emoticonBtn.addActionListener(e -> emoticonPicker.show(emoticonBtn, 0, -emoticonPicker.getPreferredSize().height));
 		fileBtn = createToolIconButton("/icons/file.png", "파일");
+		fileBtn.addActionListener(e -> handleFileUpload());
 		
 		toolBar.add(emoticonBtn);
 		toolBar.add(fileBtn);
@@ -387,5 +392,102 @@ public class ChatFrame extends JFrame{
 			JScrollBar bar = scrollPane.getVerticalScrollBar();
 			bar.setValue(bar.getMaximum());
 		});
-	}	
+	}
+	
+	// 파일 선택 후 업로드(별도 스레드)
+	public void handleFileUpload() {
+		if (cm == null || !cm.isConnected()) {
+			return;
+		}
+		JFileChooser chooser = new JFileChooser();
+		int ret = chooser.showOpenDialog(this);
+		if (ret != JFileChooser.APPROVE_OPTION) {
+			return;
+		}
+		
+		File file = chooser.getSelectedFile();
+		if (file.length() <= 0) {
+			JOptionPane.showMessageDialog(
+					this, 
+					"빈 파일은 보낼 수 없습니다.", 
+					"전송 불가", 
+					JOptionPane.WARNING_MESSAGE
+			);
+			return;
+		}
+		
+		String host = cm.getServerAddress();
+		Thread uploadThread = new Thread(() -> {
+			try {
+				FileTransferClient.upload(host, myId, roomId, file);
+			}catch (IOException e) {
+				LOGGER.warning("파일 업로드 실패: " + e.getMessage());
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						ChatFrame.this,
+						e.getMessage(),
+						"파일 전송 실패",
+						JOptionPane.ERROR_MESSAGE
+				));
+			}
+		}, "File-Upload-Thread");
+		uploadThread.setDaemon(true);
+		uploadThread.start();
+	}
+	
+	// 파일 말풍선의 [저장] 클릭 시 저장 위치 선택 후 다운로드 (별도 스레드)
+	private void handleFileDownload(String fileId, String fileName) {
+		if (cm == null || !cm.isConnected()) {
+			return;
+		}
+		
+		JFileChooser chooser = new JFileChooser();
+		chooser.setSelectedFile(new File(fileName));
+		int ret = chooser.showSaveDialog(this);
+		if (ret != JFileChooser.APPROVE_OPTION) {
+			return;
+		}
+		
+		File destFile = chooser.getSelectedFile();
+		String host = cm.getServerAddress();
+		Thread downloadThread = new Thread(() -> {
+			try {
+				FileTransferClient.download(host, myId, fileId, destFile);
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						ChatFrame.this,
+						"파일을 저장했습니다:\n" + destFile.getName(),
+						"다운로드 완료",
+						JOptionPane.INFORMATION_MESSAGE
+				));
+			}catch (IOException e) {
+				LOGGER.warning("파일 다운로드 실패: " + e.getMessage());
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						ChatFrame.this,
+						e.getMessage(),
+						"다운로드 실패",
+						JOptionPane.ERROR_MESSAGE
+				));
+			}
+		}, "File-Download-Thread");
+		
+		downloadThread.setDaemon(true);
+		downloadThread.start();
+	}
+	
+	// FILE_NOTICE 수신 시 파일 말풍선 추가
+	public void appendFileMessage(String senderId, String senderName, String time, String fileId, String fileName, long fileSize) {
+		String sizeText = FileTransferClient.formatSize(fileSize);
+		BubblePanel bubbleRow = myId.equals(senderId)
+				? BubblePanel.myFileMessage(fileName, sizeText, time, e -> handleFileDownload(fileId, fileName))
+				: BubblePanel.otherFileMessage(senderName, fileName, sizeText, time, e -> handleFileDownload(fileId, fileName));
+		
+		messageListPanel.add(bubbleRow);
+		messageListPanel.add(Box.createVerticalStrut(8));
+		messageListPanel.revalidate();
+		messageListPanel.repaint();
+		
+		SwingUtilities.invokeLater(() -> {
+			JScrollBar bar = scrollPane.getVerticalScrollBar();
+			bar.setValue(bar.getMaximum());
+		});
+	}
 }

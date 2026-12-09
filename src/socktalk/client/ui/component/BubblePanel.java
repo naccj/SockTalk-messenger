@@ -1,13 +1,16 @@
 package socktalk.client.ui.component;
 
 import java.awt.BorderLayout;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.ActionListener;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextPane;
@@ -67,6 +70,86 @@ public class BubblePanel extends JPanel{
 		messageBox.add(bubbleLine);
 		row.add(messageBox);
 		return row;
+	}
+	
+	// 내가 보낸 파일
+	public static BubblePanel myFileMessage(String fileName, String sizeText, String time, ActionListener onDownload) {
+		BubblePanel row = new BubblePanel(true);
+		
+		JPanel bubbleLine = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+		bubbleLine.setOpaque(false);
+		
+		bubbleLine.add(createTimeLabel(time));
+		bubbleLine.add(createFileBubble(fileName, sizeText, true, onDownload));
+		
+		row.add(bubbleLine);
+		return row;
+	}
+	
+	// 상대방이 보낸 파일
+	public static BubblePanel otherFileMessage(String senderName, String fileName, String sizeText, String time, ActionListener onDownload) {
+		BubblePanel row = new BubblePanel(false);
+		
+		JPanel messageBox = new JPanel();
+		messageBox.setLayout(new BoxLayout(messageBox, BoxLayout.Y_AXIS));
+		messageBox.setOpaque(false);
+		
+		JLabel nameLbl = new JLabel(senderName);
+		nameLbl.setFont(new Font(Theme.FONT, Font.BOLD, 11));
+		nameLbl.setForeground(Theme.TEXT);
+		nameLbl.setBorder(BorderFactory.createEmptyBorder(0, 4, 3, 0));
+		nameLbl.setAlignmentX(LEFT_ALIGNMENT);
+		
+		JPanel bubbleLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+		bubbleLine.setOpaque(false);
+		bubbleLine.setAlignmentX(LEFT_ALIGNMENT);
+		
+		bubbleLine.add(createFileBubble(fileName, sizeText, false, onDownload));
+		bubbleLine.add(createTimeLabel(time));
+		
+		messageBox.add(nameLbl);
+		messageBox.add(bubbleLine);
+		row.add(messageBox);
+		return row;
+	}
+	
+	// 파일 정보 + [저장] 버튼 말풍선
+	private static JPanel createFileBubble(String fileName, String sizeText, boolean isMine, ActionListener onDownload) {
+		JPanel bubble = new JPanel(new BorderLayout(10, 4));
+		bubble.setBackground(isMine ? Theme.PRIMARY : Theme.SURFACE);
+		bubble.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(isMine ? Theme.PRIMARY : Theme.SUB, 1, true),
+				BorderFactory.createEmptyBorder(8, 12, 8, 12)
+		));
+		
+		JPanel infoPanel = new JPanel(new BorderLayout(0, 2));
+		infoPanel.setOpaque(false);
+		
+		JLabel nameLbl = new JLabel(fileName);
+		nameLbl.setFont(new Font(Theme.FONT, Font.BOLD, 12));
+		nameLbl.setForeground(isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT);
+		
+		JLabel sizeLbl = new JLabel(sizeText);
+		sizeLbl.setFont(new Font(Theme.FONT, Font.PLAIN, 10));
+		sizeLbl.setForeground(isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT_MUTED);
+		
+		infoPanel.add(nameLbl, BorderLayout.NORTH);
+		infoPanel.add(sizeLbl, BorderLayout.SOUTH);
+		
+		JButton saveBtn = new JButton("저장");
+		saveBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
+		saveBtn.setBackground(isMine ? Theme.SURFACE : Theme.SUB);
+		saveBtn.setForeground(Theme.TEXT);
+		saveBtn.setFocusPainted(false);
+		saveBtn.setBorderPainted(false);
+		saveBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		if (onDownload != null) {
+			saveBtn.addActionListener(onDownload);
+		}
+		
+		bubble.add(infoPanel, BorderLayout.CENTER);
+		bubble.add(saveBtn, BorderLayout.EAST);
+		return bubble;
 	}
 	
 	// 텍스트 말풍선

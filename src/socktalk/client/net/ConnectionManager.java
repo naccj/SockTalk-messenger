@@ -40,6 +40,9 @@ public class ConnectionManager {
 		return connected && socket != null && !socket.isClosed();
 	}
 	
+	public String getServerAddress() {
+		return serverAddress;
+	}
 	
 	public void connectToServer() throws UnknownHostException, IOException{
 		socket = new Socket();
