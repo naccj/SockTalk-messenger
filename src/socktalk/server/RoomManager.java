@@ -293,6 +293,17 @@ public class RoomManager {
 		return true;
 	}
 	
+	/* 부서 변경시 이전 부서 방의 멤버에서 제거 */
+	public void leaveDeptRoom(String userID, String dept) {
+		synchronized (server) {
+			Room room = findRoom(deptRoomID(dept));
+			
+			if (room != null && room.members.remove(userID)) {
+				sendMembers(room);
+			}
+		}
+	}
+	
 	public boolean isMember(String roomID, String userID) {
 		synchronized (server) {
 			Room room = findRoom(roomID);
