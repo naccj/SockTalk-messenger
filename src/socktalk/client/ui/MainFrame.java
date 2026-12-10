@@ -604,11 +604,32 @@ public class MainFrame extends JFrame{
 		openChatFrames.clear();
 	}
 	
+	// [부서] 이름 형식
+	public static String formatDisplayName(String dept, String name) {
+		if (dept != null && !dept.isEmpty()) {
+			return "[" + dept + "] " + name;
+		}
+		return name;
+	}
+	
+	private String displayName(String id) {
+		if (id == null) {
+			return "";
+		}
+		
+		if (id.equals(myId)) {
+			return formatDisplayName(myDepartment, myName);
+		}
+		UserItem user = userMap.get(id);
+		if (user != null) {
+			return formatDisplayName(user.dept, user.name);
+		}
+		return id;
+	}
 	// 채팅방 제목
 	private String resolveRoomTitle(String roomName, String roomType) {
 		if ("DM".equals(roomType)) {
-			UserItem user = userMap.get(roomName);
-			return (user != null) ? user.name : roomName;
+			return displayName(roomName);
 		}
 		return roomName;
 	}
@@ -709,18 +730,7 @@ public class MainFrame extends JFrame{
 		String content = msg.get(3);
 		
 		RoomItem room = roomMap.get(roomId);
-		String senderName;
-		if (senderId.equals(myId)) {
-			senderName = myName;
-		}else {
-			UserItem user = userMap.get(senderId);
-			if (user != null) {
-				senderName = (room != null && "GROUP".equals(room.type))
-						? "[" + user.dept + "] " + user.name : user.name;
-			}else {
-				senderName = senderId;
-			}
-		}
+		String senderName = displayName(senderId);
 		
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>()).add(new ChatRecord(senderId, senderName, time, content));
 		if (room != null) {
@@ -759,19 +769,7 @@ public class MainFrame extends JFrame{
 		}
 		
 		RoomItem room = roomMap.get(roomId);
-		String senderName;
-		if(senderId.equals(myId)) {
-			senderName = myName;
-		}else {
-			UserItem user = userMap.get(senderId);
-			if (user != null) {
-				senderName = (room != null && "GROUP".equals(room.type))
-						? "[" + user.dept + "] " + user.name
-						: user.name;
-			} else {
-				senderName = senderId;
-			}
-		}
+		String senderName = displayName(senderId);
 		
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>())
 				.add(ChatRecord.file(senderId, senderName, time, fileId, fileName, fileSize));
@@ -882,7 +880,12 @@ public class MainFrame extends JFrame{
 				if (base + 2 >= msg.size()) {
 					break;
 				}
-				members.add(new String[] { msg.get(base), msg.get(base + 1), msg.get(base + 2) });
+				String memberId = msg.get(base);
+				String memberName = displayName(memberId);
+				if (memberName.equals(memberId) && !msg.get(base + 1).isEmpty()) {
+					memberName = msg.get(base + 1);
+				}
+				members.add(new String[] { memberId, memberName, msg.get(base + 2) });
 			}
 			roomMembersMap.put(roomId, members);
 			
@@ -1066,7 +1069,13 @@ public class MainFrame extends JFrame{
 			Color badgeColor = "DEPT".equals(item.type) ? Theme.ACCENT 
 					: "GROUP".equals(item.type) ? Theme.PRIMARY
 					: Theme.SUB;
-			String initial = (item.title != null && !item.title.isEmpty()) ? item.title.substring(0, 1) : "";
+			
+			String baseTitle = item.title;
+			if (baseTitle != null && baseTitle.contains("] ")) {
+				baseTitle = baseTitle.substring(baseTitle.indexOf("] ") + 2);
+			}
+			
+			String initial = (baseTitle != null && !baseTitle.isEmpty()) ? baseTitle.substring(0, 1) : "";
 			AvatarPanel avatar = new AvatarPanel(initial, badgeColor);
 			
 			JPanel centerBox = new JPanel(new GridLayout(2, 1, 0, 2));
