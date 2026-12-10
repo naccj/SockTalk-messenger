@@ -107,7 +107,7 @@ public class CreateRoomDialog extends JDialog{
 		listPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 		
 		for (String[] member : members) {
-			String label = "[" + member[2] + "] " + member[1];
+			String label = MainFrame.formatDisplayName(member[2], member[1]);
 			JCheckBox cb = new JCheckBox(label);
 			cb.setFont(new Font(Theme.FONT, Font.PLAIN, 13));
 			cb.setForeground(Theme.TEXT);
