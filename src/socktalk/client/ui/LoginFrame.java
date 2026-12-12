@@ -3,6 +3,8 @@ package socktalk.client.ui;
 import java.awt.Font;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -28,6 +30,8 @@ public class LoginFrame extends JFrame {
 	private JTextField idField;
 	private JPasswordField pwField;
 	private JButton loginButton;
+	
+	private static final Logger LOGGER = Logger.getLogger(LoginFrame.class.getName());
 	
 	public LoginFrame(ConnectionManager cm) {
 		this.cm = cm;
@@ -102,8 +106,7 @@ public class LoginFrame extends JFrame {
 							dispose();
 						});
 					} catch (InvocationTargetException | InterruptedException e) {
-						// TODO Auto-generated catch block
-						e.printStackTrace();
+						LOGGER.log(Level.WARNING, "메인 화면 전환 오류", e);
 					}
 				}else if(msg.getType().equals(Protocol.LOGIN_FAIL)) {
 					String reason = msg.size() > 0 ? msg.get(0) : "로그인에 실패했습니다.";

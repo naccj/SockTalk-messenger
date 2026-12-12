@@ -1013,7 +1013,7 @@ public class MainFrame extends JFrame{
 			// 직원 한 줄을 담는 패널
 			JPanel row = new JPanel(new BorderLayout(12, 0));
 			row.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
-			row.setBackground(isSelected ? Theme.SUB : Color.WHITE);
+			row.setBackground(isSelected ? Theme.SUB : Theme.SURFACE);
 			
 			AvatarPanel avatar = new AvatarPanel(item.name.substring(0, 1), Theme.PRIMARY);
 			
@@ -1064,7 +1064,7 @@ public class MainFrame extends JFrame{
 			RoomItem item = (RoomItem) value;
 			JPanel row = new JPanel(new BorderLayout(12, 0));
 			row.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
-			row.setBackground(isSelected ? Theme.SUB : Color.WHITE);
+			row.setBackground(isSelected ? Theme.SUB : Theme.SURFACE);
 			
 			Color badgeColor = "DEPT".equals(item.type) ? Theme.ACCENT 
 					: "GROUP".equals(item.type) ? Theme.PRIMARY

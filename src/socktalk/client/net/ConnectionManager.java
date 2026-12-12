@@ -94,7 +94,9 @@ public class ConnectionManager {
 		connected = false;
 		try {
 			if(in != null) in.close();
-		}catch(IOException ignored) {}
+		}catch(IOException ignored) {
+			// 종료 중 스트림/소켓 닫기 오류는 무시
+		}
 		if (out != null) {
 			out.close();
 		}
