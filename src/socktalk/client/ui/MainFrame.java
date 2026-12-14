@@ -50,14 +50,17 @@ import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
 
+// 로그인 후 메인 화면: 직원/채팅 목록 탭 전환, 로비 공지, 채팅방 등
 public class MainFrame extends JFrame{
 	private ConnectionManager cm;
 	private String myId;
 	private String myName;
 	private String myDepartment;
+	// 내가 요청한 방 생성 응답일 때만 자동으로 채팅창을 열기 위한 플래그
 	private String pendingDmTargetName = null;
 	private boolean pendingGroupCreate = false;
 	
+	// 외부 도움(공식문서): 입력 순서를 유지하며 조회하기 위해 LinkedHashMap 사용
 	// <유저 아이디, 유저 정보>
 	private Map<String, UserItem> userMap = new LinkedHashMap<>();
 	// <방 ID, 방 정보>
@@ -84,7 +87,9 @@ public class MainFrame extends JFrame{
 	private DefaultListModel<UserItem> userListModel;
 	private DefaultListModel<RoomItem> chatRoomListModel;
 	
+	// 외부 도움(공식문서): Logger 사용
 	private static final Logger LOGGER = Logger.getLogger(MainFrame.class.getName());
+	// 외부 도움(AI): 로그인 직후 과거 내역 복원 시 1:1 창이 자동 팝업되지 않도록 열린 시각 기록
 	private final long openedAt = System.currentTimeMillis();
 	
 	public MainFrame(ConnectionManager cm, String userId, String userName, String department) {
@@ -216,6 +221,7 @@ public class MainFrame extends JFrame{
 		topSection.add(profilePanel, BorderLayout.SOUTH);		
 		mainContainer.add(topSection, BorderLayout.NORTH);
 		
+		// 외부 도움(공식문서): CardLayout으로 직원 목록("USER")와 채팅 목록("CHAT") 화면 전환
 		cardLayout = new CardLayout();
 		contentPanel = new JPanel(cardLayout);
 		contentPanel.setBackground(Theme.SURFACE);
@@ -226,6 +232,7 @@ public class MainFrame extends JFrame{
 		userList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		userList.setCellRenderer(new UserListRenderer());
 		preventEmptySelection(userList);
+		// 외부 도움(공식문서): MouseAdapter로 더블클릭 감지 후 1:1 채팅방 생성 요청
 		userList.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
@@ -247,6 +254,7 @@ public class MainFrame extends JFrame{
 		contentPanel.add(userScroll, "USER");
 		
 		chatRoomListModel = new DefaultListModel<>();
+		// 외부 도움(공식문서): 가로 스크롤 없이 화면 폭에 맞춰지도록 getScrollableTracksViewportWidth 오버라이드
 		JList<RoomItem> chatRoomList = new JList<>(chatRoomListModel) {
 			@Override
 			public boolean getScrollableTracksViewportWidth() {
@@ -280,8 +288,7 @@ public class MainFrame extends JFrame{
 		add(mainContainer, BorderLayout.CENTER);
 	}
 	
-	// 빈 공간 클릭 시 선택 해제
-	// 리스트 타입 상관 없이 다 받을 수 있도록 와일드카드(?) 사용
+	// 외부 도움(공식문서): MouseAdapter로 빈 공간 클릭시 선택 해제(선택 시 색이 바뀌는 것이 꺼지지 않아 설정)
 	private void preventEmptySelection(JList<?> list) {
 		list.addMouseListener(new MouseAdapter() {
 			@Override
@@ -295,7 +302,7 @@ public class MainFrame extends JFrame{
 		});
 	}
 	
-	
+	// 외부 도움(공식문서, 블로그): getResource() 리소스 로딩 및 아이콘 크기 변환
 	private ImageIcon loadScaledIcon(String path, int width, int height) {
 		URL imgUrl = getClass().getResource(path);
 		if (imgUrl == null) {
@@ -307,7 +314,7 @@ public class MainFrame extends JFrame{
 		return new ImageIcon(scaled);
 	}
 	
-	// 사이드바 아이콘 버튼 생성
+	// 외부 도움(블로그): 사이드바 버튼 이미지 삽입 및 탭 스타일 적용
 	private JButton createSideBarButton(String type, boolean active) {
 		String iconPath = "USER".equals(type) ? "/icons/user.png" : "/icons/chat.png";
 		JButton btn = new JButton(loadScaledIcon(iconPath, 24, 24));
@@ -375,7 +382,7 @@ public class MainFrame extends JFrame{
 		styleTabButton(chatTabBtn, "CHAT".equals(cardName));
 	}
 	
-	// 서버 메시지 수신 등록
+	// 외부 도움(공식문서): invokeLater와 switch 문장으로 수신 메시지를 타입별로 나눔
 	private void setupMessageListener() {
 		if (cm == null) {
 			return;
@@ -421,9 +428,11 @@ public class MainFrame extends JFrame{
 		});
 	}
 	
+	// 방 만들기 다이얼로그를 열고 그 결과에 따라 DM 또는 GROUP 생성 요청 전송
 	private void openCreateRoomDialog() {
 		List<String[]> members = new ArrayList<>();
 		List<UserItem> sorted = new ArrayList<>(userMap.values());
+		// 외부 도움(공식문서): 내 부서 우선 -> 부서명 -> 이름 순 정렬
 		sorted.sort(Comparator.comparing((UserItem u) -> !u.dept.equals(myDepartment))
 				.thenComparing(u -> u.dept)
 				.thenComparing(u -> u.name));
@@ -534,6 +543,7 @@ public class MainFrame extends JFrame{
 		userListModel.clear();
 		// 맵은 자체 정렬이 되지 않으므로 UserItem만 뽑아서 ArrayList에 담기
 		List<UserItem> sorted = new ArrayList<>(userMap.values());
+		// 외부 도움(공식문서): 내 부서 우선 -> 부서명 -> 이름 순 정렬
 		sorted.sort(Comparator
 				.comparing((UserItem u) -> !u.dept.equals(myDepartment)) // 오름차순 시 false가 true 앞
 				.thenComparing(u -> u.dept) // 다른 부서들끼리 부서명 가나다순으로 정렬
@@ -549,7 +559,7 @@ public class MainFrame extends JFrame{
 		}
 	}
 	
-	// 채팅방 제어
+	// 외부 도움(공식문서): 이미 열린 방은 포커스만 이동, 새 창은 WindowAdapter로 닫힐 때 맵에서 제거
 	private void openChatRoom(RoomItem room) {
 		ChatFrame existing = openChatFrames.get(room.id);
 		if(existing != null) {
@@ -732,6 +742,7 @@ public class MainFrame extends JFrame{
 		RoomItem room = roomMap.get(roomId);
 		String senderName = displayName(senderId);
 		
+		// 외부 도움(AI): computeIfAbsent로 대화 내역 누적 및 실시간 1:1 메시지 수신 시 상대방 대화창 자동 열기
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>()).add(new ChatRecord(senderId, senderName, time, content));
 		if (room != null) {
 			room.lastMsg = EmoticonManager.isEmoticonMessage(content) ? "[이모티콘]" : content;
@@ -771,6 +782,7 @@ public class MainFrame extends JFrame{
 		RoomItem room = roomMap.get(roomId);
 		String senderName = displayName(senderId);
 		
+		// 외부 도움(AI): computeIfAbsent로 파일 내역 누적 및 실시간 1:1 파일 수신 시 상대방 대화창 자동 열기
 		chatHistoryMap.computeIfAbsent(roomId, k -> new ArrayList<>())
 				.add(ChatRecord.file(senderId, senderName, time, fileId, fileName, fileSize));
 		
@@ -797,6 +809,7 @@ public class MainFrame extends JFrame{
 			return;
 		}
 		String content = msg.get(1);
+		// 외부 도움(공식문서): LocalDate/DateTimeFormatter로 로비 공지 날짜 포맷 지정
 		String dateText = (msg.size() >= 3 && !msg.get(2).isEmpty())
 				? msg.get(2) : LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
 		noticePanel.setNotice(content, dateText);
@@ -850,6 +863,7 @@ public class MainFrame extends JFrame{
 		}
 		String roomId = msg.get(0);
 		String content = msg.get(2);
+		// 외부 도움(공식문서): LocalDate/DateTimeFormatter로 방 공지 날짜 포맷 지정
 		String dateText = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
 		
 		if (content.trim().isEmpty()) {
@@ -963,6 +977,7 @@ public class MainFrame extends JFrame{
 		}
 	}
 	
+	// 외부 도움(AI): Graphics2D와 RenderingHints(안티앨리어싱)로 둥근 사각형 이니셜 아바타 그리기
 	private static class AvatarPanel extends JPanel{
 		private final String initial;
 		private final Color bgColor;
@@ -990,7 +1005,7 @@ public class MainFrame extends JFrame{
 		}
 	}
 	
-	// 직원 목록(한 줄) 그리기
+	// 외부 도움(공식문서): DefaultListCellRenderer로 부서 헤더와 직원 행(아바타, 상태색) 그리기
 	private static class UserListRenderer extends DefaultListCellRenderer{
 		@Override
 		public Component getListCellRendererComponent(
@@ -1057,7 +1072,7 @@ public class MainFrame extends JFrame{
 		}
 	}
 	
-	// 채팅 목록(한 줄) 그리기
+	// 외부 도움(공식문서): DefaultListCellRenderer로 방 배지, 제목, 최근 메시지, 시간 그리기
 	private static class RoomListRenderer extends DefaultListCellRenderer{
 		@Override
 		public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {

@@ -42,6 +42,7 @@ import socktalk.client.ui.component.NoticePanel;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
 
+// 개별 채팅방 창 - 메시지, 이모티콘, 파일 송수신 및 방 공지, 참여자 목록, 방 나가기 UI
 public class ChatFrame extends JFrame{
 	private ConnectionManager cm;
 	private String roomId;
@@ -52,6 +53,7 @@ public class ChatFrame extends JFrame{
 	private NoticePanel noticePanel;
 	private JButton membersBtn;
 	private DefaultListModel<String[]> membersListModel = new DefaultListModel<>();
+	// 방 나가기 시 MainFrame 쪽 저장 내역(대화, 공지, 참여자)을 정리하기 위한 콜백
 	private Runnable onLeaveRoom;
 	private JPanel messageListPanel;
 	private JScrollPane scrollPane;
@@ -60,6 +62,7 @@ public class ChatFrame extends JFrame{
 	private JButton fileBtn;
 	private JButton emoticonBtn;
 	
+	// 외부 도움(공식문서): Logger 사용
 	private static final Logger LOGGER = Logger.getLogger(ChatFrame.class.getName());
 	
 	public ChatFrame(ConnectionManager cm, String roomId, String roomTitle, String roomType, String myId) {
@@ -143,6 +146,7 @@ public class ChatFrame extends JFrame{
 		add(topPanel, BorderLayout.NORTH);
 		
 		// 메시지 부분
+		// 외부 도움(공식문서): BoxLayout(Y_AXIS)으로 말풍선을 위에서 아래로 쌓는 메시지 영역
 		messageListPanel = new JPanel();
 		messageListPanel.setLayout(new BoxLayout(messageListPanel, BoxLayout.Y_AXIS));
 		messageListPanel.setBackground(Theme.BG);
@@ -220,6 +224,7 @@ public class ChatFrame extends JFrame{
 		return btn;
 	}
 	
+	// 서버에서 받은 참여자 목록을 모델에 반영하고 헤더 참여자 버튼 인원수 갱신
 	public void updateMembers(List<String[]> members) {
 		membersListModel.clear();
 		if (members != null) {
@@ -230,6 +235,7 @@ public class ChatFrame extends JFrame{
 		membersBtn.setText("참여자(" + membersListModel.size() + ")");
 	}
 	
+	// 외부 도움(공식문서): JDialog + JList/DefaultListCellRenderer로 참여자 목록 표시
 	private void showMembersDialog() {
 		JDialog dialog = new JDialog(this, "참여자 목록 (" + membersListModel.size() + "명)", true);
 		dialog.setSize(280, 360);
@@ -244,7 +250,6 @@ public class ChatFrame extends JFrame{
 					JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
 				String[] m = (String[]) value;
 				String name = m[1];
-				String status = m[2];
 				
 				JPanel row = new JPanel(new BorderLayout());
 				row.setBackground(Theme.SURFACE);
@@ -294,6 +299,7 @@ public class ChatFrame extends JFrame{
 		dispose();
 	}
 	
+	// 방 공지 등록, 수정, 삭제 입력을 받아 서버로 NOTICE_SET 전송(빈 칸으로 보내면 삭제로 간주)
 	private void handleSetRoomNotice() {
 		String input = (String)JOptionPane.showInputDialog(
 				this,
@@ -331,6 +337,7 @@ public class ChatFrame extends JFrame{
 		}
 	}
 	
+	// 외부 도움(블로그): 배경 없는 아이콘 툴바 버튼 구성
 	private JButton createToolIconButton(String iconPath, String label) {
 		ImageIcon icon = loadScaledIcon(iconPath, 20, 20);
 		JButton btn = (icon != null) ? new JButton(icon) : new JButton(label);
@@ -346,6 +353,7 @@ public class ChatFrame extends JFrame{
 		
 	}
 	
+	// 외부 도움(공식문서, 블로그): getResource()로 리소스 로딩 및 아이콘 크기 변환
 	private ImageIcon loadScaledIcon(String path, int width, int height) {
 		URL imgUrl = getClass().getResource(path);
 		if (imgUrl == null) {
@@ -357,6 +365,8 @@ public class ChatFrame extends JFrame{
 		return new ImageIcon(scaled);
 	}
 	
+	// 채팅 전송
+	// CHAT|방ID|내용
 	private void sendMessage() {
 		String text = inputField.getText().trim();
 		// 입력칸이 비어있으면 전송 x
@@ -370,6 +380,7 @@ public class ChatFrame extends JFrame{
 		inputField.requestFocusInWindow();
 	}
 	
+	// 선택한 이모티콘을 현재 입력 커서 위치에 ":이름:" 토큰으로 삽입
 	private void insertEmoticonCode(String name) {
 		String token = ":" + name + ":";
 		int pos = inputField.getCaretPosition();
@@ -379,6 +390,7 @@ public class ChatFrame extends JFrame{
 		inputField.requestFocusInWindow();
 	}
 	
+	// 외부 도움(공식문서): Box.createVerticalStrut 간격 추가 및 invokeLater로 스크롤 최하단 이동
 	public void appendMessage(String senderId, String senderName, String time, String content) {
 		BubblePanel bubbleRow = myId.equals(senderId) 
 				? BubblePanel.myMessage(content, time) : BubblePanel.otherMessage(senderName, content, time);
@@ -394,7 +406,7 @@ public class ChatFrame extends JFrame{
 		});
 	}
 	
-	// 파일 선택 후 업로드(별도 스레드)
+	// 외부 도움(공식문서): UI 멈춤 방지를 위해 별도 데몬 스레드에서 파일 업로드 후 invokeLater로 오류 안내
 	public void handleFileUpload() {
 		if (cm == null || !cm.isConnected()) {
 			return;
@@ -434,7 +446,7 @@ public class ChatFrame extends JFrame{
 		uploadThread.start();
 	}
 	
-	// 파일 말풍선의 [저장] 클릭 시 저장 위치 선택 후 다운로드 (별도 스레드)
+	// 외부 도움(공식문서): 파일 말풍선의 [저장] 클릭 시 별도 데몬 스레드에서 저장 위치 선택 후 다운로드, invokeLater로 완료/실패 안내
 	private void handleFileDownload(String fileId, String fileName) {
 		if (cm == null || !cm.isConnected()) {
 			return;
@@ -473,7 +485,7 @@ public class ChatFrame extends JFrame{
 		downloadThread.start();
 	}
 	
-	// FILE_NOTICE 수신 시 파일 말풍선 추가
+	// 외부 도움(공식문서): FILE_NOTICE 수신 시 파일 말풍선 추가 후 invokeLater로 스크롤 최하단 이동
 	public void appendFileMessage(String senderId, String senderName, String time, String fileId, String fileName, long fileSize) {
 		String sizeText = FileTransferClient.formatSize(fileSize);
 		BubblePanel bubbleRow = myId.equals(senderId)

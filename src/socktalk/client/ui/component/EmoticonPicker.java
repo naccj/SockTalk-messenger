@@ -15,7 +15,9 @@ import javax.swing.JPopupMenu;
 
 import socktalk.client.Theme;
 
+// 외부 도움(블로그): 이모티콘 선택 팝업 및 버튼 이미지 배치
 public class EmoticonPicker extends JPopupMenu{
+	// 선택된 이모티콘 이름을 actionCommand로 전달하기 위해 외부 ActionListener를 받음
 	public EmoticonPicker(ActionListener onSelect) {
 		setBackground(Theme.SURFACE);
 		setBorder(BorderFactory.createLineBorder(Theme.DIVIDER, 1));
