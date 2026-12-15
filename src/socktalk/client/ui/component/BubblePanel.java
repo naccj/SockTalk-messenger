@@ -22,16 +22,18 @@ import javax.swing.text.StyledDocument;
 
 import socktalk.client.Theme;
 
+// 채팅창에 한 줄씩 쌓이는 텍스트, 이모티콘, 파일 말풍선 컴포넌트
 public class BubblePanel extends JPanel{
 	private static final int MAX_BUBBLE_WIDTH = 220; // 줄바꿈용 변수
 	
+	// 내 메시지는 오른쪽 정렬, 상대 메시지는 왼쪽 정렬
 	private BubblePanel(boolean isMine) {
 		super(new FlowLayout(isMine ? FlowLayout.RIGHT: FlowLayout.LEFT, 0, 0));
 		setOpaque(false);
 		setMaximumSize(new Dimension(Short.MAX_VALUE, Short.MAX_VALUE));
 	}
 	
-	// 내가 보낸 메시지
+	// 외부 도움(블로그): 내가 보낸 메시지(오), 상대방 메시지(왼) 말풍선 레이아웃 분리
 	public static BubblePanel myMessage(String content, String time) {
 		BubblePanel row = new BubblePanel(true);
 		
@@ -45,7 +47,7 @@ public class BubblePanel extends JPanel{
 		return row;
 	}
 	
-	// 상대방이 보낸 메시지
+	// 외부 도움(블로그): 상대 이름 아래에 말풍선, 시간 배치
 	public static BubblePanel otherMessage(String senderName, String content, String time) {
 		BubblePanel row = new BubblePanel(false);
 		
@@ -152,7 +154,8 @@ public class BubblePanel extends JPanel{
 		return bubble;
 	}
 	
-	// 텍스트 말풍선
+	
+	// 외부 도움(공식문서): SimpleAttributeSet/StyleConstants로 텍스트 스타일 지정
 	private static JPanel createTextBubble(String text, boolean isMine) {
 		JPanel bubble = new JPanel(new BorderLayout());
 		bubble.setBackground(isMine ? Theme.PRIMARY : Theme.SURFACE);
@@ -173,9 +176,9 @@ public class BubblePanel extends JPanel{
 		StyleConstants.setFontSize(textStyle, 13);
 		StyleConstants.setForeground(textStyle, isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT);
 		
-		fillTextWithEmoticons(textPane, doc, text, textStyle);
+		insertEmoticonText(textPane, doc, text, textStyle);
 		
-		// 짧은 글은 내용 폭만큼, 긴 글일 때는 MAX_BUBBLE_WIDTH로 자동 줄바꿈
+		// 외부 도움(AI): 짧은 글은 내용 폭만큼, 긴 글일 때는 MAX_BUBBLE_WIDTH로 자동 줄바꿈
 		Dimension pref = textPane.getPreferredSize();
 		if (pref.width > MAX_BUBBLE_WIDTH) {
 			textPane.setSize(new Dimension(MAX_BUBBLE_WIDTH, Short.MAX_VALUE));
@@ -186,8 +189,8 @@ public class BubblePanel extends JPanel{
 		return bubble;
 	}
 	
-	// ":이름:" 토큰을 찾아 등록된 이모티콘만 insertIcon, 나머지는 글자 그대로 삽입
-	private static void fillTextWithEmoticons(JTextPane textPane, DefaultStyledDocument doc, String text, SimpleAttributeSet style) {
+	// 외부 도움(AI): ":이름:" 토큰을 찾아 등록된 이모티콘만 insertIcon, 나머지는 글자 그대로 삽입
+	private static void insertEmoticonText(JTextPane textPane, DefaultStyledDocument doc, String text, SimpleAttributeSet style) {
 		int idx = 0;
 		while (idx < text.length()) {
 			int start = text.indexOf(':', idx);

@@ -30,10 +30,9 @@ public class StatusManager {
 			return false;
 		}
 		
-		synchronized (server) {
-			handler.setStatus(status);
-			server.broadcast(new Message(Protocol.STATUS_CHANGED, handler.getUserID(), status), null);
-		}
+		handler.setStatus(status);
+		server.broadcast(new Message(Protocol.STATUS_CHANGED, handler.getUserID(), status), null);
+
 		logger.info("활동상태 변경: " + handler.getUserID() + "->" + status);
 		return true;
 

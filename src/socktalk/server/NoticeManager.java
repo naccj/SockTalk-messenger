@@ -27,29 +27,25 @@ public class NoticeManager {
 	 * */
 	public void setLobbyNotice(ClientHandler handler, String text) {
 		boolean isDelete = text.trim().isEmpty();
-		
-		synchronized (server) {
-			if (isDelete) {
-				content = "";
-				writer = "";
-			}
-			else {
-				content = text;
-				writer = handler.getUserID();
-			}
-			server.broadcast(new Message(Protocol.LOBBY_NOTICE, handler.getUserID(), content), null);
+
+		if (isDelete) {
+			content = "";
+			writer = "";
 		}
+		else {
+			content = text;
+			writer = handler.getUserID();
+		}
+		server.broadcast(new Message(Protocol.LOBBY_NOTICE, handler.getUserID(), content), null);
 		logger.info("로비 공지 " + (isDelete ? "삭제" : "등록") + ": " + handler.getUserID());
 	}
 
 	/* 로그인한 사람에게 현재 공지를 보냄, 공지가 없으면 보내지 않음 login()이 호출 */
 	public void sendLoobyNotice(ClientHandler handler) {
-		synchronized (server) {
-			if (content.isEmpty()) {
-				return;
-			}
-			handler.send(new Message(Protocol.LOBBY_NOTICE, writer, content));
+		if (content.isEmpty()) {
+			return;
 		}
+		handler.send(new Message(Protocol.LOBBY_NOTICE, writer, content));
 		
 	}
 

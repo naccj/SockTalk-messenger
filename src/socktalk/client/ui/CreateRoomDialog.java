@@ -25,7 +25,9 @@ import javax.swing.event.DocumentListener;
 
 import socktalk.client.Theme;
 
+// 외부 도움(공식문서): 모달 JDialog, BoxLayout, JCheckBox로 채팅방 생성 다이얼로그 구성
 public class CreateRoomDialog extends JDialog{
+	// 다이얼로그가 소켓에 직접 의존하지 않도록 MainFrame으로 선택 결과만 전달하는 콜백
 	public interface CreateRoomCallback{
 		void onCreateDm(String targetId, String targetName);
 		void onCreateGroup(String roomName, List<String> memberIds);
@@ -37,6 +39,7 @@ public class CreateRoomDialog extends JDialog{
 	private JTextField roomNameField;
 	private JLabel guideLabel;
 	private JButton createBtn;
+	// 외부 도움(공식문서): 체크박스 표시 순서를 유지하기 위해 LinkedHashMap 사용
 	private final Map<JCheckBox, String[]> checkBoxMap = new LinkedHashMap<>();
 	
 	public CreateRoomDialog(JFrame owner, List<String[]> members, CreateRoomCallback callback) {
@@ -73,6 +76,7 @@ public class CreateRoomDialog extends JDialog{
 		roomNameField.setFont(new Font(Theme.FONT, Font.PLAIN, 13));
 		roomNameField.setForeground(Theme.TEXT);
 		roomNameField.setPreferredSize(new Dimension(0, 32));
+		// 외부 도움(공식문서): DocumentListener로 방 이름 변화를 실시간으로 감지해 버튼 활성화
 		roomNameField.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
@@ -153,6 +157,7 @@ public class CreateRoomDialog extends JDialog{
 		add(bottomPanel, BorderLayout.SOUTH);
 	}
 	
+	// 현재 체크된 직원 목록 반환
 	private List<String[]> getSelectedMembers(){
 		List<String[]> selected = new ArrayList<>();
 		for (Map.Entry<JCheckBox, String[]> entry : checkBoxMap.entrySet()) {
@@ -163,6 +168,7 @@ public class CreateRoomDialog extends JDialog{
 		return selected;
 	}
 	
+	// 선택 인원(0명 비활성화, 1명 1:1 채팅, 2명 이상 그룹채팅)에 따라 입력칸과 버튼 상태 활성화
 	private void updateState() {
 		int count = getSelectedMembers().size();
 		if (count == 0) {
@@ -183,6 +189,7 @@ public class CreateRoomDialog extends JDialog{
 		}
 	}
 	
+	// 선택 인원에 따라 DM 또는 GROUP 콜백을 호출하고 다이얼로그 닫기
 	private void handleCreate() {
 		List<String[]> selected = getSelectedMembers();
 		if (selected.isEmpty()) {

@@ -11,6 +11,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 /**
+ * 외부도움
  * 관리자 화면의 사용자 표
  */
 public class UserTablePanel extends JPanel {

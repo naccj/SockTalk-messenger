@@ -15,7 +15,7 @@ import socktalk.common.Message;
 
 /**
  * 서버 메인 : 접속을 받아 접속자 마다 ClientHandler 스레드를 만듦
- * 관리창은 M3에서 작업하므로 현재는 콘솔로그로 구현
+ * 
  */
 public class ServerMain {
 	private static final Logger logger = Logger.getLogger(ServerMain.class.getName());
@@ -31,7 +31,8 @@ public class ServerMain {
 	private NoticeManager notice = new NoticeManager(this);
 	private FileTransferHandler fileTransfer = new FileTransferHandler(this);
 	
-	/* 로그인한 접속자 수 (단순연결 제외) */
+	/* 외부도움
+	 * 로그인한 접속자 수 (단순연결 제외) */
 	private int countUsers() {
 		int count = 0;
 		
@@ -84,7 +85,7 @@ public class ServerMain {
 		return notice;
 	}
 	
-	/*
+	/* 외부도움
 	 * 같은 아이디가 접속 중인지 검사, 아니면 해당 핸들러에 아이디를 붙임
 	 * 검사와 설정을 synchronized로 한 번에 처리한다.
 	 * */
@@ -171,7 +172,8 @@ public class ServerMain {
 		}
 	}
 	
-	/* 관리자 : 사용자 목록 */
+	/* 외부도움
+	 * 관리자 : 사용자 목록 */
 	public synchronized Vector<String[]> getUserRows() {
 		Vector<String[]> rows = new Vector<String[]>();
 		
@@ -181,7 +183,8 @@ public class ServerMain {
 		return rows;
 	}
 	
-	/* 관리자 : 계정 추가 */
+	/* 외부도움
+	 * 관리자 : 계정 추가 */
 	public synchronized String addAcc(String id, String pw, String name, String dept) {
 		if (accounts.find(id) != null) {
 			return "존재하는 아이디입니다.";

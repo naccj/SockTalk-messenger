@@ -24,13 +24,15 @@ import socktalk.client.net.MessageListener;
 import socktalk.common.Message;
 import socktalk.common.Protocol;
 
+// 아이디, 비밀번호로 서버에 로그인하고 성공 시 MainFrame으로 전환하는 로그인 창
 public class LoginFrame extends JFrame {
 	private ConnectionManager cm;
 	private JPanel panel;
 	private JTextField idField;
+	// 외부 도움(공식문서): 비밀번호를 가려서 입력받는 JPasswordField 사용
 	private JPasswordField pwField;
 	private JButton loginButton;
-	
+	// 외부 도움(공식문서): Logger 사용
 	private static final Logger LOGGER = Logger.getLogger(LoginFrame.class.getName());
 	
 	public LoginFrame(ConnectionManager cm) {
@@ -99,7 +101,7 @@ public class LoginFrame extends JFrame {
 					String id = msg.get(0);
 					String name = msg.get(1);
 					String dept = msg.get(2);
-					
+					// 외부 도움(공식문서): invokeAndWait로 MainFrame 생성이 끝날 때까지 대기해 로그인 직후 메시지 누락 방지
 					try {
 						SwingUtilities.invokeAndWait(() -> {
 							new MainFrame(cm, id, name, dept).setVisible(true);
@@ -114,7 +116,7 @@ public class LoginFrame extends JFrame {
 						JOptionPane.showMessageDialog(LoginFrame.this, reason, "로그인 실패", JOptionPane.ERROR_MESSAGE);
 						pwField.setText("");
 						pwField.requestFocusInWindow();
-						updateInputState();
+						updateLoginBtn();
 					});
 				}
 			}
@@ -123,12 +125,13 @@ public class LoginFrame extends JFrame {
 			public void onDisconnected() {
 				SwingUtilities.invokeLater(() -> {
 					JOptionPane.showMessageDialog(LoginFrame.this, "서버와의 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.WARNING_MESSAGE);
-					updateInputState();
+					updateLoginBtn();
 				});
 			}
 		});
 	}
 	
+	// 로그인 버튼 클릭, 비밀번호 칸 엔터, 입력 변경 감지 리스너 등록
 	private void loginListener() {
 		loginButton.addActionListener(e -> tryLogin());
 		pwField.addActionListener(e -> tryLogin());
@@ -144,11 +147,17 @@ public class LoginFrame extends JFrame {
 		String id = idField.getText().trim();
 		String pw = new String(pwField.getPassword()).trim();		
 		
+		// 서버 미연결 시 먼저 접속한 뒤 LOGIN|아이디|비밀번호 메시지 전송
 		if(!cm.isConnected()) {
 			try {
 				cm.connectToServer();
 			}catch (IOException e) {
-				JOptionPane.showMessageDialog(this, "서버에 연결할 수 없습니다.", "접속 실패", JOptionPane.ERROR_MESSAGE);
+				JOptionPane.showMessageDialog(
+						this, 
+						"서버에 연결할 수 없습니다.", 
+						"접속 실패", 
+						JOptionPane.ERROR_MESSAGE
+				);
 				return;
 			}
 		}
@@ -156,7 +165,8 @@ public class LoginFrame extends JFrame {
 		cm.send(new Message(Protocol.LOGIN, id, pw));
 	}
 	
-	private void updateInputState() {
+	// 아이디와 비밀번호 모두 입력된 상태일 때만 로그인 버튼 활성화
+	private void updateLoginBtn() {
 		String id = idField.getText().trim();
 		String pw = new String(pwField.getPassword()).trim();
 		
@@ -166,20 +176,21 @@ public class LoginFrame extends JFrame {
 		loginButton.setEnabled(isIdField && isPwField);
 	}
 	
+	// 외부 도움(공식문서): DocumentListener로 텍스트 변경 시마다 로그인 버튼 상태 실시간 갱신
 	private DocumentListener docListener = new DocumentListener() {
 		@Override
 		public void insertUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 
 		@Override
 		public void removeUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 
 		@Override
 		public void changedUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 	};
 }

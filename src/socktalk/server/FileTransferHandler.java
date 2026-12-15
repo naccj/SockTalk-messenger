@@ -16,7 +16,8 @@ import java.util.logging.Logger;
 
 import socktalk.common.Protocol;
 
-/**
+/** 
+ * 외부도움
  * 파일 전송
  */
 
@@ -58,6 +59,7 @@ public class FileTransferHandler implements Runnable {
 		}
 	}
 	
+	/* 파일이름 정리 */
 	private String cleanName(String name) {
 		String n = name.replace('\\', '/');
 		n = n.substring(n.lastIndexOf('/') + 1);
@@ -76,14 +78,12 @@ public class FileTransferHandler implements Runnable {
 		return n;
 	}
 	
-	private synchronized String newFileID() {
+	private String newFileID() {
 		return "F" + nextFileNo++;
 	}
 	
 	private boolean isOnline(String userID) {
-		synchronized (server) {
-			return server.findUser(userID) != null;
-		}
+		return server.findUser(userID) != null;
 	}
 	
 	private class Session extends Thread {
