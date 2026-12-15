@@ -116,7 +116,7 @@ public class LoginFrame extends JFrame {
 						JOptionPane.showMessageDialog(LoginFrame.this, reason, "로그인 실패", JOptionPane.ERROR_MESSAGE);
 						pwField.setText("");
 						pwField.requestFocusInWindow();
-						updateInputState();
+						updateLoginBtn();
 					});
 				}
 			}
@@ -125,7 +125,7 @@ public class LoginFrame extends JFrame {
 			public void onDisconnected() {
 				SwingUtilities.invokeLater(() -> {
 					JOptionPane.showMessageDialog(LoginFrame.this, "서버와의 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.WARNING_MESSAGE);
-					updateInputState();
+					updateLoginBtn();
 				});
 			}
 		});
@@ -166,7 +166,7 @@ public class LoginFrame extends JFrame {
 	}
 	
 	// 아이디와 비밀번호 모두 입력된 상태일 때만 로그인 버튼 활성화
-	private void updateInputState() {
+	private void updateLoginBtn() {
 		String id = idField.getText().trim();
 		String pw = new String(pwField.getPassword()).trim();
 		
@@ -180,17 +180,17 @@ public class LoginFrame extends JFrame {
 	private DocumentListener docListener = new DocumentListener() {
 		@Override
 		public void insertUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 
 		@Override
 		public void removeUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 
 		@Override
 		public void changedUpdate(DocumentEvent e) {
-			updateInputState();
+			updateLoginBtn();
 		}
 	};
 }

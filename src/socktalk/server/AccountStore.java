@@ -3,13 +3,11 @@ package socktalk.server;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
-import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Vector;
@@ -109,7 +107,7 @@ public class AccountStore {
 	}
 	
 	/* 관리자 : 계정 추가 및 파일에 저장 */
-	public synchronized boolean add(String id, String password, String name, String dept) {
+	public boolean add(String id, String password, String name, String dept) {
 		Account a= new Account(id, password, name, dept);
 		
 		accounts.add(a);
@@ -121,7 +119,7 @@ public class AccountStore {
 	}
 	
 	/* 관리자 : 부서 변경 및 파일에 저장 */
-	public synchronized boolean changeDept(String id, String dept) {
+	public boolean changeDept(String id, String dept) {
 		for (int i = 0; i < accounts.size(); i++) {
 			Account old = accounts.get(i);
 			
@@ -146,7 +144,6 @@ public class AccountStore {
 			return !pw.checkError();
 			
 		} catch (IOException e) {
-			// TODO Auto-generated catch block
 			logger.log(Level.SEVERE, "계정 파일 저장 오류", e);
 			return false;
 		}

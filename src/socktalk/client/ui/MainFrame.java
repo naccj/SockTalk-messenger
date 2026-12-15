@@ -55,10 +55,10 @@ public class MainFrame extends JFrame{
 	private ConnectionManager cm;
 	private String myId;
 	private String myName;
-	private String myDepartment;
+	private String myDept;
 	// 내가 요청한 방 생성 응답일 때만 자동으로 채팅창을 열기 위한 플래그
-	private String pendingDmTargetName = null;
-	private boolean pendingGroupCreate = false;
+	private String waitingDm = null;
+	private boolean waitingGroup = false;
 	
 	// 외부 도움(공식문서): 입력 순서를 유지하며 조회하기 위해 LinkedHashMap 사용
 	// <유저 아이디, 유저 정보>
@@ -66,7 +66,7 @@ public class MainFrame extends JFrame{
 	// <방 ID, 방 정보>
 	private Map<String, RoomItem> roomMap = new LinkedHashMap<>();
 	// <방 ID, 현재 열려 있는 채팅방>
-	private Map<String, ChatFrame> openChatFrames = new LinkedHashMap<>();
+	private Map<String, ChatFrame> chatFrames = new LinkedHashMap<>();
 	// <방 ID, 채팅방 열기 전 도착한 메시지를 포함한 누적 내역>
 	private Map<String, List<ChatRecord>> chatHistoryMap = new LinkedHashMap<>();
 	// <방 ID, {공지 내용, 날짜}>
@@ -85,7 +85,7 @@ public class MainFrame extends JFrame{
 	private JButton chatTabBtn;
 	
 	private DefaultListModel<UserItem> userListModel;
-	private DefaultListModel<RoomItem> chatRoomListModel;
+	private DefaultListModel<RoomItem> roomListModel;
 	
 	// 외부 도움(공식문서): Logger 사용
 	private static final Logger LOGGER = Logger.getLogger(MainFrame.class.getName());
@@ -96,12 +96,12 @@ public class MainFrame extends JFrame{
 		this.cm = cm;
 		this.myId = userId;
 		this.myName = userName;
-		this.myDepartment = department;
+		this.myDept = department;
 		
 		// 프레임 -> UI 배치 -> 서버 메시지 수신 연결
 		initFrame();
 		initComponents();
-		setupMessageListener();
+		setMessageListener();
 	}
 	
 	// 프레임
@@ -170,7 +170,7 @@ public class MainFrame extends JFrame{
 		noticeBtn.setFocusPainted(false);
 		noticeBtn.setBorderPainted(false);
 		noticeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-		noticeBtn.addActionListener(e -> handleSetLobbyNotice());
+		noticeBtn.addActionListener(e -> editLobbyNotice());
 		
 		JButton createRoomBtn = new JButton("방 만들기");
 		createRoomBtn.setFont(new Font(Theme.FONT, Font.PLAIN, 11));
@@ -205,7 +205,7 @@ public class MainFrame extends JFrame{
 		nameLabel.setFont(new Font(Theme.FONT, Font.BOLD, 14));
 		nameLabel.setForeground(Theme.TEXT_ON_COLOR);
 		
-		JLabel deptLabel = new JLabel(myDepartment);
+		JLabel deptLabel = new JLabel(myDept);
 		deptLabel.setFont(new Font(Theme.FONT, Font.PLAIN, 12));
 		deptLabel.setForeground(Theme.TEXT);
 		
@@ -231,7 +231,7 @@ public class MainFrame extends JFrame{
 		userList.setBackground(Theme.SURFACE);
 		userList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		userList.setCellRenderer(new UserListRenderer());
-		preventEmptySelection(userList);
+		clearOnEmptyClick(userList);
 		// 외부 도움(공식문서): MouseAdapter로 더블클릭 감지 후 1:1 채팅방 생성 요청
 		userList.addMouseListener(new MouseAdapter() {
 			@Override
@@ -241,7 +241,7 @@ public class MainFrame extends JFrame{
 					if (index != -1 && userList.getCellBounds(index, index).contains(e.getPoint())) {
 						UserItem selected = userListModel.getElementAt(index);
 						if(!selected.isHeader) {
-							requestDirectMessage(selected);
+							startDm(selected);
 						}
 					}
 				}
@@ -253,9 +253,9 @@ public class MainFrame extends JFrame{
 		userScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		contentPanel.add(userScroll, "USER");
 		
-		chatRoomListModel = new DefaultListModel<>();
+		roomListModel = new DefaultListModel<>();
 		// 외부 도움(공식문서): 가로 스크롤 없이 화면 폭에 맞춰지도록 getScrollableTracksViewportWidth 오버라이드
-		JList<RoomItem> chatRoomList = new JList<>(chatRoomListModel) {
+		JList<RoomItem> chatRoomList = new JList<>(roomListModel) {
 			@Override
 			public boolean getScrollableTracksViewportWidth() {
 				return true;
@@ -265,14 +265,14 @@ public class MainFrame extends JFrame{
 		chatRoomList.setCellRenderer(new RoomListRenderer());
 		chatRoomList.setFixedCellHeight(64);
 		chatRoomList.setBackground(Theme.SURFACE);
-		preventEmptySelection(chatRoomList);
+		clearOnEmptyClick(chatRoomList);
 		chatRoomList.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				if (e.getClickCount() == 2) {
 					int index = chatRoomList.locationToIndex(e.getPoint());
 					if (index != -1 && chatRoomList.getCellBounds(index, index).contains(e.getPoint())) {
-						RoomItem selected = chatRoomListModel.getElementAt(index);
+						RoomItem selected = roomListModel.getElementAt(index);
 						openChatRoom(selected);
 					}
 				}
@@ -289,7 +289,7 @@ public class MainFrame extends JFrame{
 	}
 	
 	// 외부 도움(공식문서): MouseAdapter로 빈 공간 클릭시 선택 해제(선택 시 색이 바뀌는 것이 꺼지지 않아 설정)
-	private void preventEmptySelection(JList<?> list) {
+	private void clearOnEmptyClick(JList<?> list) {
 		list.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
@@ -383,7 +383,7 @@ public class MainFrame extends JFrame{
 	}
 	
 	// 외부 도움(공식문서): invokeLater와 switch 문장으로 수신 메시지를 타입별로 나눔
-	private void setupMessageListener() {
+	private void setMessageListener() {
 		if (cm == null) {
 			return;
 		}
@@ -433,7 +433,7 @@ public class MainFrame extends JFrame{
 		List<String[]> members = new ArrayList<>();
 		List<UserItem> sorted = new ArrayList<>(userMap.values());
 		// 외부 도움(공식문서): 내 부서 우선 -> 부서명 -> 이름 순 정렬
-		sorted.sort(Comparator.comparing((UserItem u) -> !u.dept.equals(myDepartment))
+		sorted.sort(Comparator.comparing((UserItem u) -> !u.dept.equals(myDept))
 				.thenComparing(u -> u.dept)
 				.thenComparing(u -> u.name));
 		for (UserItem u : sorted) {
@@ -444,7 +444,7 @@ public class MainFrame extends JFrame{
 			@Override
 			public void onCreateDm(String targetId, String targetName) {
 				if (cm != null && cm.isConnected()) {
-					pendingDmTargetName = targetName;
+					waitingDm = targetName;
 					cm.send(new Message(Protocol.ROOM_CREATE, "DM", "", "1", targetId));
 				}
 			}
@@ -457,7 +457,7 @@ public class MainFrame extends JFrame{
 					fields.add(roomName);
 					fields.add(String.valueOf(memberIds.size()));
 					fields.addAll(memberIds);
-					pendingGroupCreate = true;
+					waitingGroup = true;
 					cm.send(new Message(Protocol.ROOM_CREATE, fields.toArray(new String[0])));
 				}
 			}
@@ -545,7 +545,7 @@ public class MainFrame extends JFrame{
 		List<UserItem> sorted = new ArrayList<>(userMap.values());
 		// 외부 도움(공식문서): 내 부서 우선 -> 부서명 -> 이름 순 정렬
 		sorted.sort(Comparator
-				.comparing((UserItem u) -> !u.dept.equals(myDepartment)) // 오름차순 시 false가 true 앞
+				.comparing((UserItem u) -> !u.dept.equals(myDept)) // 오름차순 시 false가 true 앞
 				.thenComparing(u -> u.dept) // 다른 부서들끼리 부서명 가나다순으로 정렬
 				.thenComparing(u -> u.name)); // 같은 부서 안에서는 직원 이름 가나다순으로 정렬
 		
@@ -561,7 +561,7 @@ public class MainFrame extends JFrame{
 	
 	// 외부 도움(공식문서): 이미 열린 방은 포커스만 이동, 새 창은 WindowAdapter로 닫힐 때 맵에서 제거
 	private void openChatRoom(RoomItem room) {
-		ChatFrame existing = openChatFrames.get(room.id);
+		ChatFrame existing = chatFrames.get(room.id);
 		if(existing != null) {
 			existing.toFront();
 			existing.requestFocus();
@@ -572,7 +572,7 @@ public class MainFrame extends JFrame{
 		chatFrame.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosed(WindowEvent e) {
-				openChatFrames.remove(room.id);
+				chatFrames.remove(room.id);
 			}
 		});
 		
@@ -603,15 +603,15 @@ public class MainFrame extends JFrame{
 			roomMembersMap.remove(room.id);
 		});
 		
-		openChatFrames.put(room.id, chatFrame);
+		chatFrames.put(room.id, chatFrame);
 		chatFrame.setVisible(true);
 	}
 	
 	private void closeAllChatFrames() {
-		for(ChatFrame frame : new ArrayList<>(openChatFrames.values())) {
+		for(ChatFrame frame : new ArrayList<>(chatFrames.values())) {
 			frame.dispose();
 		}
-		openChatFrames.clear();
+		chatFrames.clear();
 	}
 	
 	// [부서] 이름 형식
@@ -628,7 +628,7 @@ public class MainFrame extends JFrame{
 		}
 		
 		if (id.equals(myId)) {
-			return formatDisplayName(myDepartment, myName);
+			return formatDisplayName(myDept, myName);
 		}
 		UserItem user = userMap.get(id);
 		if (user != null) {
@@ -637,7 +637,7 @@ public class MainFrame extends JFrame{
 		return id;
 	}
 	// 채팅방 제목
-	private String resolveRoomTitle(String roomName, String roomType) {
+	private String getRoomTitle(String roomName, String roomType) {
 		if ("DM".equals(roomType)) {
 			return displayName(roomName);
 		}
@@ -662,7 +662,7 @@ public class MainFrame extends JFrame{
 				}
 				String roomId = msg.get(base);
 				String roomType = msg.get(base + 2);
-				String roomName = resolveRoomTitle(msg.get(base + 1), roomType);
+				String roomName = getRoomTitle(msg.get(base + 1), roomType);
 				RoomItem prev = prevRooms.get(roomId);
 				String lastMsg = (prev != null) ? prev.lastMsg : "";
 				String time = (prev != null) ? prev.time : "";
@@ -676,11 +676,11 @@ public class MainFrame extends JFrame{
 	
 	// 1:1 채팅방 요청
 	// ROOM_CREATED|DM|1|상대아이디
-	private void requestDirectMessage(UserItem target) {
+	private void startDm(UserItem target) {
 		if (cm == null || !cm.isConnected()) {
 			return;
 		}
-		pendingDmTargetName = target.name;
+		waitingDm = target.name;
 		
 		cm.send(new Message(Protocol.ROOM_CREATE, "DM", "", "1", target.id));
 	}
@@ -694,7 +694,7 @@ public class MainFrame extends JFrame{
 		}
 		String roomId = msg.get(0);
 		String roomType = msg.get(2);
-		String roomName = resolveRoomTitle(msg.get(1), roomType);
+		String roomName = getRoomTitle(msg.get(1), roomType);
 	
 		// 이미 목록에 있는 방(기존 1:1 재입장 등)이면 마지막 메시지 유지
 		RoomItem room = roomMap.get(roomId);
@@ -705,13 +705,13 @@ public class MainFrame extends JFrame{
 		}
 		
 		// 내가 더블클릭해서 요청한 1:1 방이면 바로 대화 창 열기
-		if (pendingDmTargetName != null && "DM".equals(roomType)) {
-			pendingDmTargetName = null;
+		if (waitingDm != null && "DM".equals(roomType)) {
+			waitingDm = null;
 			openChatRoom(room);
 		}
 		
-		if (pendingGroupCreate && "GROUP".equals(roomType)) {
-			pendingGroupCreate = false;
+		if (waitingGroup && "GROUP".equals(roomType)) {
+			waitingGroup = false;
 			openChatRoom(room);
 		}
 	}
@@ -719,8 +719,8 @@ public class MainFrame extends JFrame{
 	// 방 생성 실패 수신
 	// ROOM_FAIL|사유
 	private void handleRoomFail(Message msg) {
-		pendingDmTargetName = null;
-		pendingGroupCreate = false;
+		waitingDm = null;
+		waitingGroup = false;
 		String reason = (msg.size() > 0 && !msg.get(0).isEmpty())
 				? msg.get(0) : "채팅방을 생성할 수 없습니다.";
 		JOptionPane.showMessageDialog(this, reason, "채팅방 생성 실패", JOptionPane.WARNING_MESSAGE);
@@ -750,7 +750,7 @@ public class MainFrame extends JFrame{
 			refreshRoomList();
 		}
 		
-		ChatFrame frame = openChatFrames.get(roomId);
+		ChatFrame frame = chatFrames.get(roomId);
 		if(frame != null) {
 			frame.appendMessage(senderId, senderName, time, content);
 		} else if (room != null && "DM".equals(room.type) && !senderId.equals(myId)
@@ -792,7 +792,7 @@ public class MainFrame extends JFrame{
 			refreshRoomList();
 		}
 		
-		ChatFrame frame = openChatFrames.get(roomId);
+		ChatFrame frame = chatFrames.get(roomId);
 		if (frame != null) {
 			frame.appendFileMessage(senderId, senderName, time, fileId, fileName, fileSize);
 		}else if (room != null && "DM".equals(room.type) && !senderId.equals(myId) 
@@ -817,7 +817,7 @@ public class MainFrame extends JFrame{
 	
 	// 로비 공지 등록, 수정, 삭제
 	// LOBBY_NOTICE_SET|내용(빈칸 = 삭제)
-	private void handleSetLobbyNotice() {
+	private void editLobbyNotice() {
 		String input = (String) JOptionPane.showInputDialog(
 				this,
 				"로비 공지 내용을 입력하세요.",
@@ -872,7 +872,7 @@ public class MainFrame extends JFrame{
 			roomNoticeMap.put(roomId, new String[] { content, dateText });
 		}
 		
-		ChatFrame frame = openChatFrames.get(roomId);
+		ChatFrame frame = chatFrames.get(roomId);
 		if (frame != null) {
 			frame.setRoomNotice(content, dateText);
 		}
@@ -903,7 +903,7 @@ public class MainFrame extends JFrame{
 			}
 			roomMembersMap.put(roomId, members);
 			
-			ChatFrame frame = openChatFrames.get(roomId);
+			ChatFrame frame = chatFrames.get(roomId);
 			if (frame != null) {
 				frame.updateMembers(members);
 			}
@@ -913,9 +913,9 @@ public class MainFrame extends JFrame{
 	}
 	
 	private void refreshRoomList() {
-		chatRoomListModel.clear();
+		roomListModel.clear();
 		for(RoomItem room : roomMap.values()) {
-			chatRoomListModel.addElement(room);
+			roomListModel.addElement(room);
 		}
 	}
 	

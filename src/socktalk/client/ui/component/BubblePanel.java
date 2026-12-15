@@ -176,7 +176,7 @@ public class BubblePanel extends JPanel{
 		StyleConstants.setFontSize(textStyle, 13);
 		StyleConstants.setForeground(textStyle, isMine ? Theme.TEXT_ON_COLOR : Theme.TEXT);
 		
-		fillTextWithEmoticons(textPane, doc, text, textStyle);
+		insertEmoticonText(textPane, doc, text, textStyle);
 		
 		// 외부 도움(AI): 짧은 글은 내용 폭만큼, 긴 글일 때는 MAX_BUBBLE_WIDTH로 자동 줄바꿈
 		Dimension pref = textPane.getPreferredSize();
@@ -190,7 +190,7 @@ public class BubblePanel extends JPanel{
 	}
 	
 	// 외부 도움(AI): ":이름:" 토큰을 찾아 등록된 이모티콘만 insertIcon, 나머지는 글자 그대로 삽입
-	private static void fillTextWithEmoticons(JTextPane textPane, DefaultStyledDocument doc, String text, SimpleAttributeSet style) {
+	private static void insertEmoticonText(JTextPane textPane, DefaultStyledDocument doc, String text, SimpleAttributeSet style) {
 		int idx = 0;
 		while (idx < text.length()) {
 			int start = text.indexOf(':', idx);

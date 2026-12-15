@@ -35,7 +35,7 @@ public class StatusMenu extends JComboBox<String> {
 		});
 	}
 	
-	public String getSelectedStatusCode() {
+	public String getStatusCode() {
 		int idx = getSelectedIndex();
 		return (idx >= 0 && idx < CODES.length) ? CODES[idx] : "AVAILABLE"; 
 	}

@@ -17,7 +17,7 @@ import socktalk.common.Message;
 // 서버와의 제어 채널 TCP 소켓 연결, 송수신, 종료를 담당하는 통신 관리자
 public class ConnectionManager {
 	// 외부 도움(공식문서): java.util.logging.Logger 로깅
-	private static final Logger logger = Logger.getLogger(ConnectionManager.class.getName());
+	private static final Logger LOGGER = Logger.getLogger(ConnectionManager.class.getName());
 	private Socket socket;
 	
 	private String serverAddress;
@@ -75,7 +75,7 @@ public class ConnectionManager {
 			}
 		} catch (IOException e) {
 			if(connected) {
-				logger.log(Level.WARNING, "서버 연결이 끊어졌습니다.", e);
+				LOGGER.log(Level.WARNING, "서버 연결이 끊어졌습니다.", e);
 			}
 			
 		} finally {

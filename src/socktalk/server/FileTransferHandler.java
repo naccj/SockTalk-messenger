@@ -76,14 +76,12 @@ public class FileTransferHandler implements Runnable {
 		return n;
 	}
 	
-	private synchronized String newFileID() {
+	private String newFileID() {
 		return "F" + nextFileNo++;
 	}
 	
 	private boolean isOnline(String userID) {
-		synchronized (server) {
-			return server.findUser(userID) != null;
-		}
+		return server.findUser(userID) != null;
 	}
 	
 	private class Session extends Thread {

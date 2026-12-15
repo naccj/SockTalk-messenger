@@ -124,7 +124,7 @@ public class ChatFrame extends JFrame{
 		membersBtn.addActionListener(e -> showMembersDialog());
 		
 		JButton noticeBtn = createHeaderButton("공지", Theme.SUB, Theme.TEXT);
-		noticeBtn.addActionListener(e -> handleSetRoomNotice());
+		noticeBtn.addActionListener(e -> editRoomNotice());
 		
 		JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 		headerRight.setOpaque(false);
@@ -133,7 +133,7 @@ public class ChatFrame extends JFrame{
 		
 		if (!"DEPT".equals(roomType)) {
 			JButton leaveBtn = createHeaderButton("나가기", Theme.BG, Theme.STATUS_BUSY);
-			leaveBtn.addActionListener(e -> handleLeaveRoom());
+			leaveBtn.addActionListener(e -> leaveRoom());
 			headerRight.add(leaveBtn);
 		}
 		
@@ -195,11 +195,11 @@ public class ChatFrame extends JFrame{
 		toolBar.setBackground(Theme.SURFACE);
 		toolBar.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
 		
-		emoticonBtn = createToolIconButton("/icons/emoticon.png", "이모티콘");
-		EmoticonPicker emoticonPicker = new EmoticonPicker(e -> insertEmoticonCode(e.getActionCommand()));
+		emoticonBtn = makeIconButton("/icons/emoticon.png", "이모티콘");
+		EmoticonPicker emoticonPicker = new EmoticonPicker(e -> insertEmoticon(e.getActionCommand()));
 		emoticonBtn.addActionListener(e -> emoticonPicker.show(emoticonBtn, 0, -emoticonPicker.getPreferredSize().height));
-		fileBtn = createToolIconButton("/icons/file.png", "파일");
-		fileBtn.addActionListener(e -> handleFileUpload());
+		fileBtn = makeIconButton("/icons/file.png", "파일");
+		fileBtn.addActionListener(e -> uploadFile());
 		
 		toolBar.add(emoticonBtn);
 		toolBar.add(fileBtn);
@@ -280,7 +280,7 @@ public class ChatFrame extends JFrame{
 	
 	// 방 나가기
 	// ROOM_LEAVE|방ID
-	private void handleLeaveRoom() {
+	private void leaveRoom() {
 		int confirm = JOptionPane.showConfirmDialog(
 				this,
 				"채팅방을 나가시겠습니까?",
@@ -300,7 +300,7 @@ public class ChatFrame extends JFrame{
 	}
 	
 	// 방 공지 등록, 수정, 삭제 입력을 받아 서버로 NOTICE_SET 전송(빈 칸으로 보내면 삭제로 간주)
-	private void handleSetRoomNotice() {
+	private void editRoomNotice() {
 		String input = (String)JOptionPane.showInputDialog(
 				this,
 				"방 공지 내용을 입력하세요.",
@@ -338,7 +338,7 @@ public class ChatFrame extends JFrame{
 	}
 	
 	// 외부 도움(블로그): 배경 없는 아이콘 툴바 버튼 구성
-	private JButton createToolIconButton(String iconPath, String label) {
+	private JButton makeIconButton(String iconPath, String label) {
 		ImageIcon icon = loadScaledIcon(iconPath, 20, 20);
 		JButton btn = (icon != null) ? new JButton(icon) : new JButton(label);
 		btn.setToolTipText(label);
@@ -381,7 +381,7 @@ public class ChatFrame extends JFrame{
 	}
 	
 	// 선택한 이모티콘을 현재 입력 커서 위치에 ":이름:" 토큰으로 삽입
-	private void insertEmoticonCode(String name) {
+	private void insertEmoticon(String name) {
 		String token = ":" + name + ":";
 		int pos = inputField.getCaretPosition();
 		String current = inputField.getText();
@@ -407,7 +407,7 @@ public class ChatFrame extends JFrame{
 	}
 	
 	// 외부 도움(공식문서): UI 멈춤 방지를 위해 별도 데몬 스레드에서 파일 업로드 후 invokeLater로 오류 안내
-	public void handleFileUpload() {
+	public void uploadFile() {
 		if (cm == null || !cm.isConnected()) {
 			return;
 		}
@@ -447,7 +447,7 @@ public class ChatFrame extends JFrame{
 	}
 	
 	// 외부 도움(공식문서): 파일 말풍선의 [저장] 클릭 시 별도 데몬 스레드에서 저장 위치 선택 후 다운로드, invokeLater로 완료/실패 안내
-	private void handleFileDownload(String fileId, String fileName) {
+	private void downloadFile(String fileId, String fileName) {
 		if (cm == null || !cm.isConnected()) {
 			return;
 		}
@@ -489,8 +489,8 @@ public class ChatFrame extends JFrame{
 	public void appendFileMessage(String senderId, String senderName, String time, String fileId, String fileName, long fileSize) {
 		String sizeText = FileTransferClient.formatSize(fileSize);
 		BubblePanel bubbleRow = myId.equals(senderId)
-				? BubblePanel.myFileMessage(fileName, sizeText, time, e -> handleFileDownload(fileId, fileName))
-				: BubblePanel.otherFileMessage(senderName, fileName, sizeText, time, e -> handleFileDownload(fileId, fileName));
+				? BubblePanel.myFileMessage(fileName, sizeText, time, e -> downloadFile(fileId, fileName))
+				: BubblePanel.otherFileMessage(senderName, fileName, sizeText, time, e -> downloadFile(fileId, fileName));
 		
 		messageListPanel.add(bubbleRow);
 		messageListPanel.add(Box.createVerticalStrut(8));

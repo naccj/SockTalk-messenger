@@ -44,7 +44,7 @@ public class FileTransferClient {
 			
 			String ready = in.readUTF();
 			if (!"READY".equals(ready)) {
-				throw new IOException(extractFailReason(ready, "파일 업로드가 거부되었습니다."));
+				throw new IOException(getFailReason(ready, "파일 업로드가 거부되었습니다."));
 			}
 			
 			
@@ -59,7 +59,7 @@ public class FileTransferClient {
 			
 			String done = in.readUTF();
 			if (!"OK".equals(done)) {
-				throw new IOException(extractFailReason(done, "파일 저장에 실패했습니다."));
+				throw new IOException(getFailReason(done, "파일 저장에 실패했습니다."));
 			}
 		}
 	}
@@ -79,7 +79,7 @@ public class FileTransferClient {
 			
 			String resp = in.readUTF();
 			if (!"OK".equals(resp)) {
-				throw new IOException(extractFailReason(resp, "파일 다운로드가 거부되었습니다."));
+				throw new IOException(getFailReason(resp, "파일 다운로드가 거부되었습니다."));
 			}
 			
 			long remain = in.readLong();
@@ -103,12 +103,12 @@ public class FileTransferClient {
 	}
 	
 	// 서버의 "FAIL|사유" 응답에서 사용자에게 보여줄 사유 문자열만 추출
-	private static String extractFailReason(String resp, String fallback) {
+	private static String getFailReason(String resp, String defaultMsg) {
 		if (resp != null && resp.startsWith("FAIL|") && resp.length() > 5) {
 			// resp에서 인덱스 5번부터("FAIL|" 제외)의 사유 문자열만 꺼내오기
 			return resp.substring(5);
 		}
-		return fallback;
+		return defaultMsg;
 	}
 	
 	// 화면 표시용 파일 크기 포맷
