@@ -165,7 +165,7 @@ public class AdminFrame extends JFrame{
 		refreshDeptCb();
 	}
 	
-	/* 표의 부서로 콤보박스를 채움 */
+	/* 표의 부서로 콤보박스 채움 */
 	private void refreshDeptCb() {
 		Vector<String> depts = p_users.getDepts();
 		

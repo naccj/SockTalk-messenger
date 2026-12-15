@@ -65,6 +65,7 @@ public class FileTransferClient {
 	}
 	
 	// 다운로드: DOWNLOAD -> userId -> fileId -> (OK) -> size -> 파일 바이트
+	// 외부 도움(공식문서): try-with-resources로 블록 종료 시 소켓, 스트림 자동 close
 	public static void download(String serverAddress, String userId, String fileId, File destFile) throws IOException{
 		try (Socket socket = new Socket()){
 			socket.connect(new InetSocketAddress(serverAddress, Protocol.FILE_PORT), CONNECT_TIMEOUT_MS);

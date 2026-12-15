@@ -387,7 +387,8 @@ public class RoomManager {
 		
 	}
 	
-	/* 멤버인 방의 지난 대화를 CHAT 형식 그대로 오래된 것부터 보냄 */
+	/* 외부도움
+	 * 멤버인 방의 지난 대화를 CHAT 형식 그대로 오래된 것부터 보냄 */
 	private void sendHistory(ClientHandler handler) {
 		for (Room r : rooms) {
 			if (!r.members.contains(handler.getUserID())) {

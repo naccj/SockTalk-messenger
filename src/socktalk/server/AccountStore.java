@@ -135,6 +135,7 @@ public class AccountStore {
 		return false;
 	}
 	
+	/* 외부도움 */
 	private boolean save() {
 		try(
 		PrintWriter pw = new PrintWriter(new OutputStreamWriter(new FileOutputStream(path), "UTF-8"))) {

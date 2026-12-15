@@ -16,7 +16,8 @@ import java.util.logging.Logger;
 
 import socktalk.common.Protocol;
 
-/**
+/** 
+ * 외부도움
  * 파일 전송
  */
 
@@ -58,6 +59,7 @@ public class FileTransferHandler implements Runnable {
 		}
 	}
 	
+	/* 파일이름 정리 */
 	private String cleanName(String name) {
 		String n = name.replace('\\', '/');
 		n = n.substring(n.lastIndexOf('/') + 1);

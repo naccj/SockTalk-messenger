@@ -133,7 +133,7 @@ public class NoticePanel extends JPanel{
 		repaint();
 	}
 	
-	// 외부 도움(블로그): 버튼 아이콘 크기 변환
+	// 외부 도움(블로그): getResource() 리소스 로딩 및 버튼 아이콘 크기 변환
 	private ImageIcon loadScaledIcon(String path, int width, int height) {
 		URL imgUrl = getClass().getResource(path);
 		if (imgUrl == null) {
